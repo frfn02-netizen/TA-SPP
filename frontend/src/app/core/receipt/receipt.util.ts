@@ -1,7 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import {
-  TransactionStatus,
-} from '../../shared/util/status';
+import { classLabel, semesterLabel, toNumber } from '../pdf/document-format';
+import { TransactionStatus } from '../../shared/util/status';
 import { Tagihan } from '../tagihan/tagihan.model';
 import { Transaksi } from '../transaksi/transaksi.model';
 import { ReceiptData, ReceiptEligibility } from './receipt.model';
@@ -135,26 +134,4 @@ export function formatPaymentMethod(
     return null;
   }
   return PAYMENT_METHOD_LABELS[method.toLowerCase()] ?? method;
-}
-
-function classLabel(tagihan: Tagihan): string | null {
-  if (tagihan.tingkat && tagihan.jurusan) {
-    return `${tagihan.tingkat} ${tagihan.jurusan}`;
-  }
-  return null;
-}
-
-function semesterLabel(semester: string | null | undefined): string | null {
-  if (semester === 'GANJIL') {
-    return 'Ganjil';
-  }
-  if (semester === 'GENAP') {
-    return 'Genap';
-  }
-  return null;
-}
-
-function toNumber(value: number | string | null | undefined): number {
-  const numeric = typeof value === 'string' ? Number(value) : value;
-  return typeof numeric === 'number' && Number.isFinite(numeric) ? numeric : 0;
 }

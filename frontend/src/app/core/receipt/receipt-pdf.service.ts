@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { formatRupiah } from '../../shared/util/format';
 import { monthLabel } from '../../shared/util/months';
+import { SCHOOL_NAME, loadSchoolLogoPng } from '../pdf/document-branding';
 import { ReceiptData, ReceiptFile } from './receipt.model';
 import { formatReceiptDate, receiptFileName } from './receipt.util';
 
@@ -17,77 +18,7 @@ const INK900: Rgb = [23, 32, 51];
 const INK600: Rgb = [102, 112, 133];
 const LINE: Rgb = [210, 214, 221];
 
-const LOGO_URL = '/assets/20240801_22b21235a01107b.webp';
 const LOGO_ALIAS = 'school-logo';
-
-interface LogoImage {
-  dataUrl: string;
-  width: number;
-  height: number;
-}
-
-async function toDrawable(
-  blob: Blob,
-): Promise<{ source: CanvasImageSource; width: number; height: number }> {
-  if (typeof createImageBitmap === 'function') {
-    const bitmap = await createImageBitmap(blob);
-    return { source: bitmap, width: bitmap.width, height: bitmap.height };
-  }
-
-  const url = URL.createObjectURL(blob);
-  try {
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const img = new Image();
-      img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('image load failed'));
-      img.src = url;
-    });
-    return {
-      source: image,
-      width: image.naturalWidth,
-      height: image.naturalHeight,
-    };
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-/**
- * Memuat logo sekolah (WebP) dan mengonversinya ke PNG di frontend,
- * karena jsPDF tidak mendukung WebP secara langsung. Best-effort:
- * bila gagal, dokumen tetap dibuat tanpa logo (tidak pernah error).
- */
-async function loadLogoPng(): Promise<LogoImage | null> {
-  try {
-    const response = await fetch(LOGO_URL);
-    if (!response.ok) {
-      return null;
-    }
-    const blob = await response.blob();
-    const { source, width, height } = await toDrawable(blob);
-    if (!width || !height) {
-      return null;
-    }
-
-    const canvas = document.createElement('canvas');
-    // Turunkan resolusi agar PDF tetap ringan; logo dicetak hanya ~18mm.
-    const maxPixels = 320;
-    const scale = Math.min(1, maxPixels / Math.max(width, height));
-    const canvasWidth = Math.max(1, Math.round(width * scale));
-    const canvasHeight = Math.max(1, Math.round(height * scale));
-    canvas.width = canvasWidth;
-    canvas.height = canvasHeight;
-    const context = canvas.getContext('2d');
-    if (!context) {
-      return null;
-    }
-    context.drawImage(source, 0, 0, canvasWidth, canvasHeight);
-
-    return { dataUrl: canvas.toDataURL('image/png'), width, height };
-  } catch {
-    return null;
-  }
-}
 
 @Injectable({ providedIn: 'root' })
 export class ReceiptPdfService {
@@ -96,7 +27,7 @@ export class ReceiptPdfService {
     // ikut mengunduh jsPDF (beserta html2canvas/canvg) di muka.
     const { jsPDF } = await import('jspdf');
 
-    const logo = await loadLogoPng();
+    const logo = await loadSchoolLogoPng();
     const doc = new jsPDF({ unit: 'mm', format: 'a5' });
 
     const font = (style: 'normal' | 'bold', size: number, color: Rgb): void => {
@@ -172,7 +103,7 @@ export class ReceiptPdfService {
         align: 'center',
       });
       font('bold', 10, NAVY);
-      doc.text('SMK NEGERI 1 DLANGGU', centerX, base + 19.5, {
+      doc.text(SCHOOL_NAME, centerX, base + 19.5, {
         align: 'center',
       });
 

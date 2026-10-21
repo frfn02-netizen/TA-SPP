@@ -8,6 +8,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { apiErrorMessage } from '../../core/http/http-error.util';
+import { InvoiceService } from '../../core/invoice/invoice.service';
 import { SiswaListItem } from '../../core/siswa/siswa.model';
 import { SiswaService } from '../../core/siswa/siswa.service';
 import { Tagihan, TagihanPayload } from '../../core/tagihan/tagihan.model';
@@ -69,6 +70,7 @@ export class TagihanPage {
   private readonly tagihanService = inject(TagihanService);
   private readonly siswaService = inject(SiswaService);
   private readonly tahunAjaranService = inject(TahunAjaranService);
+  private readonly invoiceService = inject(InvoiceService);
   private readonly formBuilder = inject(NonNullableFormBuilder);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -77,6 +79,11 @@ export class TagihanPage {
   private readonly errorState = signal<string | null>(null);
   private readonly successState = signal<string | null>(null);
   private readonly actionErrorState = signal<string | null>(null);
+  private readonly invoiceDownloadState = signal<number | null>(null);
+  private readonly invoiceNoticeState = signal<{
+    tone: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   private readonly statusFilterState = signal<StatusFilter>('ALL');
   private readonly siswaFilterState = signal(0);
@@ -87,6 +94,8 @@ export class TagihanPage {
   readonly error = this.errorState.asReadonly();
   readonly success = this.successState.asReadonly();
   readonly actionError = this.actionErrorState.asReadonly();
+  readonly downloadingInvoice = this.invoiceDownloadState.asReadonly();
+  readonly invoiceNotice = this.invoiceNoticeState.asReadonly();
   readonly statusFilter = this.statusFilterState.asReadonly();
   readonly siswaFilter = this.siswaFilterState.asReadonly();
   readonly search = this.searchState.asReadonly();
@@ -294,6 +303,42 @@ export class TagihanPage {
 
   dismissActionError(): void {
     this.actionErrorState.set(null);
+  }
+
+  dismissInvoiceNotice(): void {
+    this.invoiceNoticeState.set(null);
+  }
+
+  downloadInvoice(item: Tagihan): void {
+    if (this.invoiceDownloadState() !== null) {
+      return;
+    }
+
+    this.invoiceNoticeState.set(null);
+    this.invoiceDownloadState.set(item.id);
+
+    this.invoiceService
+      .generate(item.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((outcome) => {
+        this.invoiceDownloadState.set(null);
+
+        if (outcome.status === 'ok') {
+          this.invoiceService.download({
+            blob: outcome.blob,
+            fileName: outcome.fileName,
+          });
+          this.invoiceNoticeState.set({
+            tone: 'success',
+            message: 'Invoice PDF berhasil dibuat dan diunduh.',
+          });
+        } else {
+          this.invoiceNoticeState.set({
+            tone: 'error',
+            message: outcome.message,
+          });
+        }
+      });
   }
 
   openCreate(): void {
