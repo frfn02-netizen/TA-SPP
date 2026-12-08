@@ -1,14 +1,16 @@
-require("dotenv").config();
+require("./helpers/env");
 
 const { test, before, after } = require("node:test");
 const assert = require("node:assert");
-const crypto = require("crypto");
 
 const app = require("../src/app");
 const db = require("../src/config/database");
+const { installFakeSnap } = require("./helpers/midtrans");
+const { buildSignedWebhook } = require("./helpers/webhook");
 
 let server;
 let base;
+let snapMock;
 
 const tracked = {
     kelasIds: [],
@@ -28,6 +30,8 @@ let studentToken;
 let studentNisn;
 let studentId;
 let tagihanId;
+let settledOrderId;
+let pendingTagihanId;
 
 async function api(method, path, { token, body } = {}) {
     const headers = {};
@@ -53,6 +57,8 @@ async function api(method, path, { token, body } = {}) {
 before(
     () =>
         new Promise((resolve) => {
+            snapMock = installFakeSnap();
+
             server = app.listen(0, () => {
                 base = `http://127.0.0.1:${server.address().port}/api`;
                 resolve();
@@ -63,10 +69,17 @@ before(
 after(async () => {
     try {
         if (tracked.orderIds.length) {
+            const placeholders = tracked.orderIds
+                .map(() => "?")
+                .join(",");
+
             await db.query(
-                `DELETE FROM transaksi WHERE order_id IN (${tracked.orderIds
-                    .map(() => "?")
-                    .join(",")})`,
+                `DELETE FROM payment_event WHERE order_id IN (${placeholders})`,
+                tracked.orderIds
+            );
+
+            await db.query(
+                `DELETE FROM payment_attempt WHERE order_id IN (${placeholders})`,
                 tracked.orderIds
             );
         }
@@ -111,6 +124,7 @@ after(async () => {
             );
         }
     } finally {
+        snapMock?.restore();
         await db.end();
         await new Promise((resolve) => server.close(resolve));
     }
@@ -274,38 +288,63 @@ test("POST /transaksi membuat Snap QRIS (create payment Midtrans)", async () => 
     assert.ok(res.body.data.snapToken, "snap token tidak ada");
     assert.ok(res.body.data.paymentUrl, "payment url tidak ada");
     assert.match(res.body.data.paymentUrl, /midtrans\.com/);
+
+    // Fake client: tidak ada request jaringan ke Midtrans.
+    assert.equal(snapMock.calls.length, 1);
+    assert.equal(
+        snapMock.calls[0].transaction_details.order_id,
+        res.body.data.orderId
+    );
+    assert.deepEqual(snapMock.calls[0].enabled_payments, ["qris"]);
+
     tracked.orderIds.push(res.body.data.orderId);
 });
 
 test("webhook SETTLEMENT mengubah transaksi dan tagihan menjadi LUNAS", async () => {
     const orderId = tracked.orderIds[tracked.orderIds.length - 1];
-    const statusCode = "200";
-    const grossAmount = "150000.00";
-    const serverKey = process.env.MIDTRANS_SERVER_KEY;
 
-    const signatureKey = crypto
-        .createHash("sha512")
-        .update(orderId + statusCode + grossAmount + serverKey)
-        .digest("hex");
-
-    const payload = {
-        order_id: orderId,
-        status_code: statusCode,
-        gross_amount: grossAmount,
-        signature_key: signatureKey,
-        transaction_status: "settlement",
-        fraud_status: "accept",
-        payment_type: "qris",
-        transaction_time: "2025-09-10 08:00:00",
-        settlement_time: "2025-09-10 08:00:05",
-    };
+    const payload = buildSignedWebhook({
+        orderId,
+        grossAmount: "150000.00",
+        transactionStatus: "settlement",
+        transactionTime: "2025-09-10 08:00:00",
+        settlementTime: "2025-09-10 08:00:05",
+    });
 
     const res = await api("POST", "/transaksi/webhook", { body: payload });
     assert.equal(res.status, 200, JSON.stringify(res.body));
     assert.equal(res.body.data.transactionStatus, "SETTLEMENT");
 
     const [trx] = await db.query(
-        "SELECT transaction_status FROM transaksi WHERE order_id = ?",
+        "SELECT transaction_status FROM payment_attempt WHERE order_id = ?",
+        [orderId]
+    );
+    assert.equal(trx[0].transaction_status, "SETTLEMENT");
+    settledOrderId = orderId;
+
+    const [tagihan] = await db.query("SELECT status FROM tagihan WHERE id = ?", [
+        tagihanId,
+    ]);
+    assert.equal(tagihan[0].status, "LUNAS");
+});
+
+test("webhook duplikat tetap 200 dan tidak mengubah status akhir", async () => {
+    const orderId = tracked.orderIds[tracked.orderIds.length - 1];
+
+    const payload = buildSignedWebhook({
+        orderId,
+        grossAmount: "150000.00",
+        transactionStatus: "settlement",
+    });
+
+    const first = await api("POST", "/transaksi/webhook", { body: payload });
+    const second = await api("POST", "/transaksi/webhook", { body: payload });
+
+    assert.equal(first.status, 200);
+    assert.equal(second.status, 200);
+
+    const [trx] = await db.query(
+        "SELECT transaction_status FROM payment_attempt WHERE order_id = ?",
         [orderId]
     );
     assert.equal(trx[0].transaction_status, "SETTLEMENT");
@@ -314,6 +353,284 @@ test("webhook SETTLEMENT mengubah transaksi dan tagihan menjadi LUNAS", async ()
         tagihanId,
     ]);
     assert.equal(tagihan[0].status, "LUNAS");
+});
+
+test("webhook EXPIRE setelah SETTLEMENT tidak menurunkan status", async () => {
+    const payload = buildSignedWebhook({
+        orderId: settledOrderId,
+        grossAmount: "150000.00",
+        transactionStatus: "expire",
+        transactionTime: "2025-09-11 08:00:00",
+    });
+
+    const res = await api("POST", "/transaksi/webhook", { body: payload });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.data.ignored, true);
+    assert.equal(res.body.data.transactionStatus, "SETTLEMENT");
+
+    const [trx] = await db.query(
+        "SELECT transaction_status FROM payment_attempt WHERE order_id = ?",
+        [settledOrderId]
+    );
+    assert.equal(trx[0].transaction_status, "SETTLEMENT");
+
+    const [tagihan] = await db.query("SELECT status FROM tagihan WHERE id = ?", [
+        tagihanId,
+    ]);
+    assert.equal(tagihan[0].status, "LUNAS");
+});
+
+test("POST /transaksi bersamaan hanya membuat satu order Midtrans", async () => {
+    const created = await api("POST", "/tagihan", {
+        token: adminToken,
+        body: {
+            siswaId: studentId,
+            tahunAjaranId: 1,
+            bulan: 2,
+            tahun: 2026,
+            nominal: 150000,
+            jatuhTempo: "2026-02-10",
+            keterangan: "SPP Februari (uji konkuren)",
+        },
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+
+    pendingTagihanId = created.body.data.id;
+    tracked.tagihanIds.push(pendingTagihanId);
+
+    const callsBefore = snapMock.calls.length;
+
+    const [first, second] = await Promise.all([
+        api("POST", "/transaksi", {
+            token: studentToken,
+            body: { tagihanId: pendingTagihanId },
+        }),
+        api("POST", "/transaksi", {
+            token: studentToken,
+            body: { tagihanId: pendingTagihanId },
+        }),
+    ]);
+
+    assert.equal(first.status, 201, JSON.stringify(first.body));
+    assert.equal(second.status, 201, JSON.stringify(second.body));
+    assert.equal(first.body.data.orderId, second.body.data.orderId);
+    assert.equal(snapMock.calls.length, callsBefore + 1);
+
+    const [attempts] = await db.query(
+        `
+        SELECT order_id, transaction_status
+        FROM payment_attempt
+        WHERE tagihan_id = ?
+        `,
+        [pendingTagihanId]
+    );
+
+    assert.equal(attempts.length, 1);
+    assert.equal(attempts[0].transaction_status, "PENDING");
+    assert.equal(attempts[0].order_id, first.body.data.orderId);
+
+    tracked.orderIds.push(attempts[0].order_id);
+});
+
+test("settlement attempt SUPERSEDED tetap melunasi tagihan", async () => {
+    const created = await api("POST", "/tagihan", {
+        token: adminToken,
+        body: {
+            siswaId: studentId,
+            tahunAjaranId: 1,
+            bulan: 4,
+            tahun: 2026,
+            nominal: 150000,
+            jatuhTempo: "2026-04-10",
+            keterangan: "SPP April (uji superseded)",
+        },
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+
+    const billId = created.body.data.id;
+    tracked.tagihanIds.push(billId);
+
+    const first = await api("POST", "/transaksi", {
+        token: studentToken,
+        body: { tagihanId: billId },
+    });
+    assert.equal(first.status, 201, JSON.stringify(first.body));
+
+    const firstOrderId = first.body.data.orderId;
+    tracked.orderIds.push(firstOrderId);
+
+    await db.query(
+        `
+        UPDATE payment_attempt
+        SET expires_at = DATE_SUB(NOW(), INTERVAL 1 MINUTE)
+        WHERE order_id = ?
+        `,
+        [firstOrderId]
+    );
+
+    const second = await api("POST", "/transaksi", {
+        token: studentToken,
+        body: { tagihanId: billId },
+    });
+    assert.equal(second.status, 201, JSON.stringify(second.body));
+
+    const secondOrderId = second.body.data.orderId;
+    tracked.orderIds.push(secondOrderId);
+    assert.notEqual(firstOrderId, secondOrderId);
+
+    const [superseded] = await db.query(
+        "SELECT transaction_status FROM payment_attempt WHERE order_id = ?",
+        [firstOrderId]
+    );
+    assert.equal(superseded[0].transaction_status, "SUPERSEDED");
+
+    const payload = buildSignedWebhook({
+        orderId: firstOrderId,
+        grossAmount: "150000.00",
+        transactionStatus: "settlement",
+        transactionTime: "2025-09-13 08:00:00",
+        settlementTime: "2025-09-13 08:00:05",
+    });
+
+    const res = await api("POST", "/transaksi/webhook", { body: payload });
+    assert.equal(res.status, 200, JSON.stringify(res.body));
+    assert.equal(res.body.data.transactionStatus, "SETTLEMENT");
+
+    const [settled] = await db.query(
+        `
+        SELECT order_id, transaction_status
+        FROM payment_attempt
+        WHERE order_id = ?
+        `,
+        [firstOrderId]
+    );
+    assert.equal(settled[0].transaction_status, "SETTLEMENT");
+    assert.equal(settled[0].order_id, firstOrderId);
+
+    const [bill] = await db.query("SELECT status FROM tagihan WHERE id = ?", [
+        billId,
+    ]);
+    assert.equal(bill[0].status, "LUNAS");
+});
+
+test("tagihan LUNAS tidak dapat diubah atau dihapus", async () => {
+    const update = await api("PUT", `/tagihan/${tagihanId}`, {
+        token: adminToken,
+        body: {
+            siswaId: studentId,
+            tahunAjaranId: 1,
+            bulan: 9,
+            tahun: 2025,
+            nominal: 999999,
+            jatuhTempo: "2025-09-10",
+            keterangan: "tidak boleh berhasil",
+        },
+    });
+
+    assert.equal(update.status, 409);
+
+    const remove = await api("DELETE", `/tagihan/${tagihanId}`, {
+        token: adminToken,
+    });
+
+    assert.equal(remove.status, 409);
+});
+
+test("tagihan dengan payment_attempt tidak dapat diubah atau dihapus", async () => {
+    const update = await api("PUT", `/tagihan/${pendingTagihanId}`, {
+        token: adminToken,
+        body: {
+            siswaId: studentId,
+            tahunAjaranId: 1,
+            bulan: 2,
+            tahun: 2026,
+            nominal: 150000,
+            jatuhTempo: "2026-02-10",
+            keterangan: "tidak boleh berhasil",
+        },
+    });
+
+    assert.equal(update.status, 409);
+
+    const remove = await api("DELETE", `/tagihan/${pendingTagihanId}`, {
+        token: adminToken,
+    });
+
+    assert.equal(remove.status, 409);
+});
+
+test("webhook nominal tidak cocok ditolak dan tidak melunasi tagihan", async () => {
+    const created = await api("POST", "/tagihan", {
+        token: adminToken,
+        body: {
+            siswaId: studentId,
+            tahunAjaranId: 1,
+            bulan: 3,
+            tahun: 2026,
+            nominal: 175000,
+            jatuhTempo: "2026-03-10",
+            keterangan: "SPP Maret (uji nominal)",
+        },
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+
+    const billId = created.body.data.id;
+    tracked.tagihanIds.push(billId);
+
+    const charge = await api("POST", "/transaksi", {
+        token: studentToken,
+        body: { tagihanId: billId },
+    });
+    assert.equal(charge.status, 201, JSON.stringify(charge.body));
+
+    const orderId = charge.body.data.orderId;
+    tracked.orderIds.push(orderId);
+
+    const payload = buildSignedWebhook({
+        orderId,
+        grossAmount: "1000.00",
+        transactionStatus: "settlement",
+        transactionTime: "2025-09-12 08:00:00",
+        settlementTime: "2025-09-12 08:00:05",
+    });
+
+    const res = await api("POST", "/transaksi/webhook", { body: payload });
+    assert.equal(res.status, 409);
+
+    const [attempts] = await db.query(
+        "SELECT id, transaction_status FROM payment_attempt WHERE order_id = ?",
+        [orderId]
+    );
+    assert.equal(attempts[0].transaction_status, "PENDING");
+
+    const [bill] = await db.query("SELECT status FROM tagihan WHERE id = ?", [
+        billId,
+    ]);
+    assert.equal(bill[0].status, "BELUM_LUNAS");
+
+    const [audit] = await db.query(
+        `
+        SELECT action
+        FROM audit_log
+        WHERE entity_type = 'payment_attempt' AND entity_id = ?
+        ORDER BY id DESC
+        LIMIT 1
+        `,
+        [attempts[0].id]
+    );
+    assert.equal(audit[0].action, "PAYMENT_AMOUNT_MISMATCH");
+
+    const [events] = await db.query(
+        `
+        SELECT outcome
+        FROM payment_event
+        WHERE order_id = ? AND transaction_status = 'settlement'
+        ORDER BY id DESC
+        LIMIT 1
+        `,
+        [orderId]
+    );
+    assert.equal(events[0].outcome, "REJECTED");
 });
 
 test("webhook menolak signature tidak valid", async () => {
@@ -471,8 +788,36 @@ test("tagihan: get by id, update, delete", async () => {
     assert.equal(updated.status, 200);
     assert.equal(Number(updated.body.data.nominal), 120000);
 
+    const [afterUpdate] = await db.query(
+        `
+        SELECT action
+        FROM audit_log
+        WHERE entity_type = 'tagihan' AND entity_id = ?
+        `,
+        [id]
+    );
+    assert.ok(
+        afterUpdate.some((row) => row.action === "TAGIHAN_CREATED")
+    );
+    assert.ok(
+        afterUpdate.some((row) => row.action === "TAGIHAN_UPDATED")
+    );
+
     const removed = await api("DELETE", `/tagihan/${id}`, { token: adminToken });
     assert.equal(removed.status, 200);
+
+    const [afterDelete] = await db.query(
+        `
+        SELECT action
+        FROM audit_log
+        WHERE entity_type = 'tagihan' AND entity_id = ?
+        ORDER BY id
+        `,
+        [id]
+    );
+    assert.ok(
+        afterDelete.some((row) => row.action === "TAGIHAN_DELETED")
+    );
 });
 
 test("tahun ajaran: create, list, activate", async () => {

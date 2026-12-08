@@ -1,0 +1,61 @@
+:host {
+  display: block;
+}
+
+.select-popover {
+  animation: select-popover-in 120ms ease-out;
+  transform-origin: top center;
+}
+
+.select-popover[data-placement='above'] {
+  animation-name: select-popover-in-up;
+  transform-origin: bottom center;
+}
+
+@keyframes select-popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes select-popover-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.select-list {
+  scrollbar-width: thin;
+  scrollbar-color: var(--app-line-strong) transparent;
+}
+
+.select-list::-webkit-scrollbar {
+  width: 10px;
+}
+
+.select-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.select-list::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: var(--app-line-strong);
+  background-clip: content-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .select-popover {
+    animation: none;
+  }
+}

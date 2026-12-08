@@ -1,7 +1,7 @@
 <div class="mb-4">
   <a
     routerLink="/siswa/tagihan"
-    class="inline-flex h-11 items-center gap-2 rounded-control text-sm font-medium text-ink-700 transition-colors hover:text-navy-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-900"
+    class="inline-flex h-11 items-center gap-2 rounded-control text-sm font-medium text-ink-700 transition-colors hover:text-ink-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
   >
     <app-icon name="ArrowLeft" [size]="16" />
     Kembali ke Tagihan
@@ -50,10 +50,7 @@
           }
         </p>
       </div>
-      <app-status-badge
-        [label]="statusLabel(bill.status)"
-        [tone]="statusTone(bill.status)"
-      />
+      <app-status-badge [label]="statusLabel(bill.status)" [tone]="statusTone(bill.status)" />
     </div>
 
     <dl class="mt-5 grid grid-cols-1 gap-4 border-t border-line-200 pt-5 sm:grid-cols-2">
@@ -90,10 +87,7 @@
 
   @if (notice()) {
     <div class="mt-4">
-      <app-inline-alert
-        [tone]="isPayable() ? 'info' : 'success'"
-        [message]="notice() ?? ''"
-      />
+      <app-inline-alert [tone]="isPayable() ? 'info' : 'success'" [message]="notice() ?? ''" />
     </div>
   }
 
@@ -101,10 +95,9 @@
     <section class="mt-6 rounded-card border border-line-200 bg-surface p-5 sm:p-6">
       <h2 class="text-base font-semibold text-ink-900">Lanjutkan Pembayaran</h2>
       <p class="mt-1 text-sm text-ink-600">
-        Anda akan diarahkan ke halaman pembayaran QRIS Midtrans. Setelah
-        menyelesaikan pembayaran, kembali ke halaman ini dan periksa status
-        tagihan. Status lunas ditetapkan oleh sistem setelah pembayaran
-        dikonfirmasi, bukan langsung saat Anda kembali.
+        Anda akan diarahkan ke halaman pembayaran QRIS Midtrans. Setelah menyelesaikan pembayaran,
+        kembali ke halaman ini dan periksa status tagihan. Status lunas ditetapkan oleh sistem
+        setelah pembayaran dikonfirmasi, bukan langsung saat Anda kembali.
       </p>
 
       <div class="mt-4 flex flex-col gap-2 sm:flex-row">
@@ -112,7 +105,7 @@
           type="button"
           (click)="continuePayment()"
           [disabled]="submitting()"
-          class="inline-flex h-11 items-center justify-center gap-2 rounded-control bg-navy-900 px-5 text-sm font-semibold text-white transition-colors hover:bg-navy-800 disabled:cursor-not-allowed disabled:opacity-60"
+          class="inline-flex h-11 items-center justify-center gap-2 rounded-control bg-primary px-5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
         >
           <app-icon name="CreditCard" [size]="16" />
           {{ submitting() ? 'Menyiapkan pembayaran...' : 'Lanjutkan Pembayaran' }}
@@ -134,8 +127,8 @@
         <div>
           <h2 class="text-base font-semibold text-green-700">Tagihan sudah lunas</h2>
           <p class="mt-1 text-sm text-ink-700">
-            Tagihan periode {{ periodLabel(bill.bulan, bill.tahun) }} sudah
-            dibayar. Tidak ada tindakan pembayaran yang diperlukan.
+            Tagihan periode {{ periodLabel(bill.bulan, bill.tahun) }} sudah dibayar. Tidak ada
+            tindakan pembayaran yang diperlukan.
           </p>
           <button
             type="button"

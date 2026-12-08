@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const config = require("../../config");
 
 const verifySignature = ({
   orderId,
@@ -6,7 +7,7 @@ const verifySignature = ({
   grossAmount,
   signatureKey,
 }) => {
-  const serverKey = process.env.MIDTRANS_SERVER_KEY;
+  const serverKey = config.midtrans.serverKey;
 
   const hash = crypto
     .createHash("sha512")

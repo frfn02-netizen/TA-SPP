@@ -1,5 +1,5 @@
 const tahunAjaranQuery = require("./tahunAjaran.query");
-const db = require("../../config/database");
+const withTransaction = require("../../utils/with-transaction");
 const AppError = require("../../utils/app-error");
 
 const getAll = async () => {
@@ -8,39 +8,24 @@ const getAll = async () => {
 
 const create = async (data) => {
 
-    const conn = await db.getConnection();
-
-    try {
-        await conn.beginTransaction();
-
+    const id = await withTransaction(async (conn) => {
         if (data.aktif) {
             await tahunAjaranQuery.deactivateAll(conn);
         }
 
-        const id = await tahunAjaranQuery.create(data, conn);
+        return tahunAjaranQuery.create(data, conn);
+    });
 
-        await conn.commit();
-
-        return {
-            id,
-            ...data
-        };
-    } catch (err) {
-        await conn.rollback();
-        throw err;
-    } finally {
-        conn.release();
-    }
+    return {
+        id,
+        ...data
+    };
 
 };
 
 const activate = async (id) => {
 
-    const conn = await db.getConnection();
-
-    try {
-        await conn.beginTransaction();
-
+    await withTransaction(async (conn) => {
         if (!(await tahunAjaranQuery.findById(id, conn))) {
             throw new AppError("Tahun ajaran tidak ditemukan", 404);
         }
@@ -48,14 +33,7 @@ const activate = async (id) => {
         await tahunAjaranQuery.deactivateAll(conn);
 
         await tahunAjaranQuery.activate(id, conn);
-
-        await conn.commit();
-    } catch (err) {
-        await conn.rollback();
-        throw err;
-    } finally {
-        conn.release();
-    }
+    });
 
 };
 

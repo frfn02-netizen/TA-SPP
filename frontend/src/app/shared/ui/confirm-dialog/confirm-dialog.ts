@@ -8,33 +8,18 @@ export type ConfirmTone = 'danger' | 'default';
   selector: 'app-confirm-dialog',
   imports: [Modal, AppIcon],
   template: `
-    <app-modal
-      [open]="open()"
-      [title]="title()"
-      size="sm"
-      (closed)="closed.emit()"
-    >
+    <app-modal [open]="open()" [title]="title()" size="sm" (closed)="closed.emit()">
       <div class="flex items-start gap-3">
         <span
           class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-          [class]="
-            tone() === 'danger'
-              ? 'bg-red-50 text-red-700'
-              : 'bg-green-50 text-green-700'
-          "
+          [class]="tone() === 'danger' ? 'bg-red-50 text-red-700' : 'bg-accent-50 text-accent-700'"
         >
-          <app-icon
-            [name]="tone() === 'danger' ? 'TriangleAlert' : 'CircleCheck'"
-            [size]="18"
-          />
+          <app-icon [name]="tone() === 'danger' ? 'TriangleAlert' : 'CircleCheck'" [size]="18" />
         </span>
         <p class="text-sm leading-relaxed text-ink-700">{{ message() }}</p>
       </div>
 
-      <div
-        modalFooter
-        class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"
-      >
+      <div modalFooter class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <button
           type="button"
           class="inline-flex h-11 items-center justify-center rounded-control border border-line-300 bg-surface px-4 text-sm font-medium text-ink-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
@@ -49,7 +34,7 @@ export type ConfirmTone = 'danger' | 'default';
           [class]="
             tone() === 'danger'
               ? 'border-red-700/20 bg-red-50 text-red-700 hover:bg-red-700/10'
-              : 'border-green-700/20 bg-green-50 text-green-700 hover:bg-green-700/10'
+              : 'border-transparent bg-primary text-on-primary hover:bg-primary-hover'
           "
           [disabled]="busy()"
           (click)="confirmed.emit()"

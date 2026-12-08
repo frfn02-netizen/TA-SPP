@@ -1,0 +1,38 @@
+:host {
+  display: block;
+}
+
+.login-brand {
+  background-color: #1e1033;
+  background-image: linear-gradient(158deg, #25123b 0%, #1e1033 54%, #190d2b 100%);
+}
+
+.login-page {
+  --login-field-bg: #ffffff;
+  --login-field-ink: #0f172a;
+  --login-focus: #6d28d9;
+}
+
+:host-context(.dark) .login-page {
+  --login-field-bg: #0f172a;
+  --login-field-ink: #f1f5f9;
+  --login-focus: #a78bfa;
+}
+
+.login-input:-webkit-autofill,
+.login-input:-webkit-autofill:hover,
+.login-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--login-field-ink);
+  caret-color: var(--login-field-ink);
+  box-shadow: 0 0 0 1000px var(--login-field-bg) inset;
+  -webkit-box-shadow: 0 0 0 1000px var(--login-field-bg) inset;
+  transition: background-color 9999s ease-out;
+}
+
+.login-input:autofill {
+  caret-color: var(--login-field-ink);
+}
+
+.login-page :focus-visible {
+  outline-color: var(--login-focus);
+}

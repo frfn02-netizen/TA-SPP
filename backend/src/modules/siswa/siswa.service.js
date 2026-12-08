@@ -1,8 +1,8 @@
-const db = require("../../config/database");
 const { hashPassword } = require("../../utils/hash");
 const siswaQuery = require("./siswa.query");
 const authQuery = require("../auth/auth.query");
 const kelasQuery = require("../kelas/kelas.query");
+const withTransaction = require("../../utils/with-transaction");
 
 const AppError = require("../../utils/app-error");
 
@@ -36,43 +36,28 @@ const create = async (data) => {
         throw new AppError("Kelas tidak ditemukan", 404);
     }
 
-    const conn = await db.getConnection();
+    const passwordHash = await hashPassword(data.nisn);
 
-    try {
-
-        await conn.beginTransaction();
-
+    const siswaId = await withTransaction(async (conn) => {
         const userId = await authQuery.createUser(
             conn,
             {
                 username: data.nisn,
-                password: await hashPassword(data.nisn),
+                password: passwordHash,
                 role: "SISWA",
             }
         );
 
-        const siswaId = await siswaQuery.create(
+        return siswaQuery.create(
             conn,
             {
                 ...data,
                 userId,
             }
         );
+    });
 
-        await conn.commit();
-
-        return await siswaQuery.getById(siswaId);
-
-    } catch (err) {
-
-        await conn.rollback();
-        throw err;
-
-    } finally {
-
-        conn.release();
-
-    }
+    return await siswaQuery.getById(siswaId);
 };
 
 const update = async (id, data) => {
@@ -95,12 +80,7 @@ const update = async (id, data) => {
         throw new AppError("NISN sudah terdaftar", 409);
     }
 
-    const conn = await db.getConnection();
-
-    try {
-
-        await conn.beginTransaction();
-
+    await withTransaction(async (conn) => {
         // Update username jika NISN berubah
         if (siswa.nisn !== data.nisn) {
             await conn.execute(
@@ -121,21 +101,9 @@ const update = async (id, data) => {
             id,
             data
         );
+    });
 
-        await conn.commit();
-
-        return await siswaQuery.getById(id);
-
-    } catch (err) {
-
-        await conn.rollback();
-        throw err;
-
-    } finally {
-
-        conn.release();
-
-    }
+    return await siswaQuery.getById(id);
 };
 
 const remove = async (id) => {
@@ -145,11 +113,7 @@ const remove = async (id) => {
         throw new AppError("Siswa tidak ditemukan", 404);
     }
 
-    const conn = await db.getConnection();
-
-    try {
-        await conn.beginTransaction();
-
+    await withTransaction(async (conn) => {
         await siswaQuery.remove(conn, id);
 
         await conn.execute(
@@ -159,19 +123,7 @@ const remove = async (id) => {
             `,
             [siswa.user_id]
         );
-
-        await conn.commit();
-
-    } catch (err) {
-
-        await conn.rollback();
-        throw err;
-
-    } finally {
-
-        conn.release();
-
-    }
+    });
 };
 
 module.exports = {

@@ -36,14 +36,15 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     label: 'Keuangan',
     items: [
       { label: 'Tagihan', link: '/admin/tagihan', icon: 'ReceiptText' },
+      { label: 'Tagihan Massal', link: '/admin/tagihan/massal', icon: 'Users' },
       { label: 'Transaksi', link: '/admin/transaksi', icon: 'CreditCard' },
     ],
   },
 ];
 
 export function adminPageTitle(url: string): string {
-  const match = ADMIN_NAV_GROUPS.flatMap((group) => group.items).find((item) =>
-    url.includes(item.link),
-  );
+  const match = ADMIN_NAV_GROUPS.flatMap((group) => group.items)
+    .filter((item) => url.includes(item.link))
+    .sort((a, b) => b.link.length - a.link.length)[0];
   return match?.label ?? 'Administrasi';
 }

@@ -1,19 +1,17 @@
-const db = require("../../config/database");
 const authQuery = require("./auth.query");
 const { hashPassword, comparePassword } = require("../../utils/hash");
 const { generateToken } = require("../../utils/jwt");
+const withTransaction = require("../../utils/with-transaction");
 const AppError = require("../../utils/app-error");
 
 const register = async ({ username, password }) => {
   const role = "SISWA";
   if (await authQuery.findByUsername(username)) throw new AppError("Username sudah digunakan", 409);
-  const conn = await db.getConnection();
-  try {
-    const id = await authQuery.createUser(conn, { username, password: await hashPassword(password), role });
-    return { id, username, role };
-  } finally {
-    conn.release();
-  }
+  const passwordHash = await hashPassword(password);
+  const id = await withTransaction((conn) =>
+    authQuery.createUser(conn, { username, password: passwordHash, role })
+  );
+  return { id, username, role };
 };
 
 const login = async ({ username, password }) => {

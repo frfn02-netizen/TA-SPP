@@ -7,8 +7,8 @@ const getStats = async () => {
             (SELECT COUNT(*) FROM tagihan) AS total_tagihan,
             (SELECT COUNT(*) FROM tagihan WHERE status = 'LUNAS') AS total_lunas,
             (SELECT COUNT(*) FROM tagihan WHERE status = 'BELUM_LUNAS') AS total_belum_lunas,
-            (SELECT COUNT(*) FROM transaksi) AS total_transaksi,
-            (SELECT COALESCE(SUM(gross_amount), 0) FROM transaksi WHERE transaction_status = 'SETTLEMENT') AS total_pendapatan
+            (SELECT COUNT(*) FROM payment_attempt) AS total_transaksi,
+            (SELECT COALESCE(SUM(gross_amount), 0) FROM payment_attempt WHERE transaction_status = 'SETTLEMENT') AS total_pendapatan
     `);
 
     const row = rows[0];

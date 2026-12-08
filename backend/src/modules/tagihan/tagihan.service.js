@@ -1,8 +1,49 @@
-const db = require("../../config/database");
-
 const tagihanQuery = require("./tagihan.query");
+const withTransaction = require("../../utils/with-transaction");
+const auditService = require("../../services/audit.service");
 
 const AppError = require("../../utils/app-error");
+
+const snapshotTagihan = (tagihan) => ({
+    id: tagihan.id,
+    siswaId:
+        tagihan.siswa_id ?? tagihan.siswaId,
+    tahunAjaranId:
+        tagihan.tahun_ajaran_id ??
+        tagihan.tahunAjaranId,
+    bulan: tagihan.bulan,
+    tahun: tagihan.tahun,
+    nominal: tagihan.nominal,
+    jatuhTempo:
+        tagihan.jatuh_tempo ??
+        tagihan.jatuhTempo,
+    status: tagihan.status,
+    keterangan:
+        tagihan.keterangan ?? null,
+});
+
+const assertMutable = async (conn, tagihan) => {
+
+    if (tagihan.status === "LUNAS") {
+        throw new AppError(
+            "Tagihan yang sudah lunas tidak dapat diubah atau dihapus",
+            409
+        );
+    }
+
+    if (
+        await tagihanQuery.hasPaymentAttempt(
+            conn,
+            tagihan.id
+        )
+    ) {
+        throw new AppError(
+            "Tagihan yang sudah memiliki percobaan pembayaran tidak dapat diubah atau dihapus",
+            409
+        );
+    }
+
+};
 
 const getAll = async (user) => {
 
@@ -45,7 +86,11 @@ const getById = async (
     return tagihan;
 
 };
-const create = async (data) => {
+
+const create = async (
+    data,
+    actorUserId = null
+) => {
 
     if (!(await tagihanQuery.siswaExists(data.siswaId))) {
         throw new AppError("Siswa tidak ditemukan", 404);
@@ -69,44 +114,37 @@ const create = async (data) => {
         );
     }
 
-    const conn = await db.getConnection();
+    const id = await withTransaction(async (conn) => {
 
-    try {
+        const newId =
+            await tagihanQuery.create(conn, data);
 
-        await conn.beginTransaction();
+        await auditService.record(conn, {
+            entityType: "tagihan",
+            entityId: newId,
+            action: "TAGIHAN_CREATED",
+            actorUserId,
+            beforeState: null,
+            afterState: snapshotTagihan({
+                id: newId,
+                ...data,
+                status: "BELUM_LUNAS",
+            }),
+        });
 
-        const id = await tagihanQuery.create(
-            conn,
-            data
-        );
+        return newId;
 
-        await conn.commit();
+    });
 
-        return await tagihanQuery.getById(id);
-
-    } catch (err) {
-
-        await conn.rollback();
-        throw err;
-
-    } finally {
-
-        conn.release();
-
-    }
+    return await tagihanQuery.getById(id);
 
 };
 
-const update = async (id, data) => {
-
-    const tagihan = await tagihanQuery.getById(id);
-
-    if (!tagihan) {
-        throw new AppError(
-            "Tagihan tidak ditemukan",
-            404
-        );
-    }
+const update = async (
+    id,
+    data,
+    actorUserId = null
+) => {
 
     if (!(await tagihanQuery.siswaExists(data.siswaId))) {
         throw new AppError(
@@ -137,71 +175,71 @@ const update = async (id, data) => {
         );
     }
 
-    const conn = await db.getConnection();
+    await withTransaction(async (conn) => {
 
-    try {
+        const current =
+            await tagihanQuery.lockById(conn, id);
 
-        await conn.beginTransaction();
+        if (!current) {
+            throw new AppError(
+                "Tagihan tidak ditemukan",
+                404
+            );
+        }
 
-        await tagihanQuery.update(
-            conn,
-            id,
-            data
-        );
+        await assertMutable(conn, current);
 
-        await conn.commit();
+        await tagihanQuery.update(conn, id, data);
 
-        return await tagihanQuery.getById(id);
+        const after =
+            await tagihanQuery.lockById(conn, id);
 
-    } catch (err) {
+        await auditService.record(conn, {
+            entityType: "tagihan",
+            entityId: Number(id),
+            action: "TAGIHAN_UPDATED",
+            actorUserId,
+            beforeState: snapshotTagihan(current),
+            afterState: snapshotTagihan(after),
+        });
 
-        await conn.rollback();
+    });
 
-        throw err;
-
-    } finally {
-
-        conn.release();
-
-    }
+    return await tagihanQuery.getById(id);
 
 };
 
-const remove = async (id) => {
+const remove = async (
+    id,
+    actorUserId = null
+) => {
 
-    const tagihan = await tagihanQuery.getById(id);
+    await withTransaction(async (conn) => {
 
-    if (!tagihan) {
-        throw new AppError(
-            "Tagihan tidak ditemukan",
-            404
-        );
-    }
+        const current =
+            await tagihanQuery.lockById(conn, id);
 
-    const conn = await db.getConnection();
+        if (!current) {
+            throw new AppError(
+                "Tagihan tidak ditemukan",
+                404
+            );
+        }
 
-    try {
+        await assertMutable(conn, current);
 
-        await conn.beginTransaction();
+        await auditService.record(conn, {
+            entityType: "tagihan",
+            entityId: Number(id),
+            action: "TAGIHAN_DELETED",
+            actorUserId,
+            beforeState: snapshotTagihan(current),
+            afterState: null,
+        });
 
-        await tagihanQuery.remove(
-            conn,
-            id
-        );
+        await tagihanQuery.remove(conn, id);
 
-        await conn.commit();
-
-    } catch (err) {
-
-        await conn.rollback();
-
-        throw err;
-
-    } finally {
-
-        conn.release();
-
-    }
+    });
 
 };
 
@@ -283,7 +321,10 @@ const bulkPreview = async (data) => {
 
 };
 
-const bulkGenerate = async (data) => {
+const bulkGenerate = async (
+    data,
+    actorUserId = null
+) => {
 
     const {
         tahunAjaranId,
@@ -341,59 +382,69 @@ const bulkGenerate = async (data) => {
     const preSkipped =
         targets.length - newTargets.length;
 
-    const conn = await db.getConnection();
+    const { created, raceSkipped } = await withTransaction(
+        async (conn) => {
+            let createdCount = 0;
+            let skippedCount = 0;
 
-    let created = 0;
-    let raceSkipped = 0;
+            for (const target of newTargets) {
 
-    try {
+                try {
 
-        await conn.beginTransaction();
+                    const id =
+                        await tagihanQuery.create(
+                            conn,
+                            {
+                                siswaId: target.id,
+                                tahunAjaranId,
+                                bulan,
+                                tahun,
+                                nominal,
+                                jatuhTempo,
+                                keterangan,
+                            }
+                        );
 
-        for (const target of newTargets) {
+                    await auditService.record(conn, {
+                        entityType: "tagihan",
+                        entityId: id,
+                        action: "TAGIHAN_CREATED",
+                        actorUserId,
+                        beforeState: null,
+                        afterState: snapshotTagihan({
+                            id,
+                            siswaId: target.id,
+                            tahunAjaranId,
+                            bulan,
+                            tahun,
+                            nominal,
+                            jatuhTempo,
+                            status: "BELUM_LUNAS",
+                            keterangan,
+                        }),
+                    });
 
-            try {
+                    createdCount += 1;
 
-                await tagihanQuery.create(
-                    conn,
-                    {
-                        siswaId: target.id,
-                        tahunAjaranId,
-                        bulan,
-                        tahun,
-                        nominal,
-                        jatuhTempo,
-                        keterangan,
+                } catch (err) {
+
+                    // Duplikasi dari request bersamaan:
+                    // lewati baris ini, jangan gagalkan seluruh batch.
+                    if (err && err.code === "ER_DUP_ENTRY") {
+                        skippedCount += 1;
+                        continue;
                     }
-                );
 
-                created += 1;
-
-            } catch (err) {
-
-                // Duplikasi dari request bersamaan:
-                // lewati baris ini, jangan gagalkan seluruh batch.
-                if (err && err.code === "ER_DUP_ENTRY") {
-                    raceSkipped += 1;
-                    continue;
+                    throw err;
                 }
-
-                throw err;
             }
+
+            return {
+                created: createdCount,
+                raceSkipped: skippedCount,
+            };
         }
-
-        await conn.commit();
-
-    } catch (err) {
-
-        await conn.rollback();
-        throw err;
-
-    } finally {
-
-        conn.release();
-
-    }
+    );
 
     return {
         periode: { bulan, tahun },

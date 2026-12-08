@@ -406,6 +406,44 @@ const getTahunAjaranById = async (id) => {
 
 };
 
+const lockById = async (conn, id) => {
+
+    const [rows] = await conn.execute(
+        `
+        SELECT
+            t.*,
+            s.user_id,
+            s.nama
+        FROM tagihan t
+        JOIN siswa s
+            ON s.id = t.siswa_id
+        WHERE t.id = ?
+        LIMIT 1
+        FOR UPDATE
+        `,
+        [id]
+    );
+
+    return rows[0];
+
+};
+
+const hasPaymentAttempt = async (conn, id) => {
+
+    const [rows] = await conn.execute(
+        `
+        SELECT id
+        FROM payment_attempt
+        WHERE tagihan_id = ?
+        LIMIT 1
+        `,
+        [id]
+    );
+
+    return rows[0] ?? null;
+
+};
+
 module.exports = {
     getAll,
     getByUserId,
@@ -422,4 +460,6 @@ module.exports = {
     getSiswaIdsByPeriod,
     kelasExists,
     getTahunAjaranById,
+    lockById,
+    hasPaymentAttempt,
 };

@@ -43,24 +43,19 @@
         (input)="onSearch($event)"
         placeholder="Cari Order ID atau nama siswa"
         aria-label="Cari transaksi"
-        class="h-11 w-full rounded-control border border-line-300 bg-surface pl-9 pr-3 text-sm text-ink-900 placeholder:text-ink-600/60 focus:border-navy-900"
+        class="h-11 w-full rounded-control border border-line-300 bg-surface pl-9 pr-3 text-sm text-ink-900 placeholder:text-ink-600/60 focus:border-primary"
       />
     </div>
 
     <div class="flex items-center gap-2">
       <label for="transaksi-status" class="text-[13px] font-medium text-ink-700">Status</label>
-      <select
-        id="transaksi-status"
+      <app-select
+        selectId="transaksi-status"
+        class="w-56"
+        [options]="statusOptions"
         [value]="statusFilter()"
-        (change)="onStatusFilter($event)"
-        class="h-11 rounded-control border border-line-300 bg-surface px-3 text-sm text-ink-900 focus:border-navy-900"
-      >
-        <option value="ALL">Semua</option>
-        <option value="PENDING">Menunggu Pembayaran</option>
-        <option value="SETTLEMENT">Lunas</option>
-        <option value="EXPIRE">Kedaluwarsa</option>
-        <option value="CANCEL">Dibatalkan</option>
-      </select>
+        (valueChange)="onStatusFilter($event)"
+      />
     </div>
   </div>
 
@@ -87,7 +82,9 @@
       />
     </div>
   } @else {
-    <div class="mt-4 hidden overflow-hidden rounded-card border border-line-200 bg-surface lg:block">
+    <div
+      class="mt-4 hidden overflow-hidden rounded-card border border-line-200 bg-surface lg:block"
+    >
       <table class="w-full border-collapse text-sm">
         <thead>
           <tr class="border-b border-line-200 text-left text-[13px] font-medium text-ink-600">
@@ -131,7 +128,7 @@
                       type="button"
                       (click)="downloadReceipt(item)"
                       [disabled]="downloading() !== null"
-                      class="inline-flex h-11 items-center justify-center gap-2 rounded-control bg-navy-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-navy-800 disabled:cursor-not-allowed disabled:opacity-60"
+                      class="inline-flex h-11 items-center justify-center gap-2 rounded-control bg-primary px-4 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
                       [attr.aria-label]="'Unduh struk PDF untuk ' + item.order_id"
                     >
                       <app-icon name="Download" [size]="16" />
@@ -208,7 +205,7 @@
               type="button"
               (click)="downloadReceipt(item)"
               [disabled]="downloading() !== null"
-              class="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-control bg-navy-900 text-sm font-semibold text-white transition-colors hover:bg-navy-800 disabled:cursor-not-allowed disabled:opacity-60"
+              class="mt-2 inline-flex h-11 w-full items-center justify-center gap-2 rounded-control bg-primary text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
             >
               <app-icon name="Download" [size]="16" />
               {{ downloading() === item.id ? 'Menyiapkan struk...' : 'Unduh Struk PDF' }}
@@ -220,12 +217,7 @@
   }
 }
 
-<app-modal
-  [open]="detailOpen()"
-  title="Detail Transaksi"
-  size="lg"
-  (closed)="closeDetail()"
->
+<app-modal [open]="detailOpen()" title="Detail Transaksi" size="lg" (closed)="closeDetail()">
   @if (detailLoading()) {
     <div aria-hidden="true">
       @for (row of [1, 2, 3, 4, 5]; track row) {

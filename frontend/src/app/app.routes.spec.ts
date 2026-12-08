@@ -10,6 +10,7 @@ import { KelasService } from './core/kelas/kelas.service';
 import { AppUser } from './core/models/user.model';
 import { SiswaService } from './core/siswa/siswa.service';
 import { TagihanService } from './core/tagihan/tagihan.service';
+import { TahunAjaranService } from './core/tahun-ajaran/tahun-ajaran.service';
 import { TransaksiService } from './core/transaksi/transaksi.service';
 import { APP_ICONS } from './shared/ui/app-icon/app-icon';
 
@@ -64,6 +65,7 @@ function configure(role: 'ADMIN' | 'SISWA' | null): void {
         },
       },
       { provide: KelasService, useValue: { getList: () => of([]) } },
+      { provide: TahunAjaranService, useValue: { getList: () => of([]) } },
       {
         provide: TagihanService,
         useValue: { getList: () => of([]), getById: () => of(null) },

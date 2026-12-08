@@ -4,53 +4,132 @@
 @import '@fontsource/plus-jakarta-sans/600.css';
 @import '@fontsource/plus-jakarta-sans/700.css';
 
-@theme {
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  color-scheme: light;
+
+  --app-canvas: #f8fafc;
+  --app-surface: #ffffff;
+  --app-surface-muted: #f1f5f9;
+  --app-line: #e2e8f0;
+  --app-line-strong: #cbd5e1;
+  --app-ink: #0f172a;
+  --app-ink-muted: #334155;
+  --app-ink-subtle: #64748b;
+
+  --app-primary: #5b21b6;
+  --app-primary-hover: #4c1d95;
+  --app-on-primary: #ffffff;
+
+  --app-accent-soft: #f5f3ff;
+  --app-accent-soft-strong: #ede9fe;
+  --app-accent: #6d28d9;
+  --app-accent-hover: #4c1d95;
+
+  --app-success: #10b981;
+  --app-success-strong: #047857;
+  --app-success-soft: #ecfdf5;
+  --app-warning: #f59e0b;
+  --app-warning-strong: #b45309;
+  --app-warning-stronger: #92400e;
+  --app-warning-soft: #fffbeb;
+  --app-danger-strong: #b91c1c;
+  --app-danger-soft: #fef2f2;
+  --app-slate-soft: #f1f5f9;
+
+  --app-scrim: rgb(15 23 42 / 0.45);
+  --app-shadow-card: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --app-shadow-raised: 0 12px 32px -16px rgb(15 23 42 / 0.24);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --app-canvas: #0b1120;
+  --app-surface: #111827;
+  --app-surface-muted: #1f2937;
+  --app-line: #334155;
+  --app-line-strong: #475569;
+  --app-ink: #f1f5f9;
+  --app-ink-muted: #cbd5e1;
+  --app-ink-subtle: #94a3b8;
+
+  --app-primary: #8b5cf6;
+  --app-primary-hover: #a78bfa;
+  --app-on-primary: #12081f;
+
+  --app-accent-soft: #2a1647;
+  --app-accent-soft-strong: #3b1d63;
+  --app-accent: #a78bfa;
+  --app-accent-hover: #c4b5fd;
+
+  --app-success: #34d399;
+  --app-success-strong: #6ee7b7;
+  --app-success-soft: #052e1f;
+  --app-warning: #fbbf24;
+  --app-warning-strong: #fbbf24;
+  --app-warning-stronger: #fcd34d;
+  --app-warning-soft: #3a2410;
+  --app-danger-strong: #f87171;
+  --app-danger-soft: #3f1414;
+  --app-slate-soft: #1f2937;
+
+  --app-scrim: rgb(0 0 0 / 0.65);
+  --app-shadow-card: 0 1px 2px 0 rgb(0 0 0 / 0.4);
+  --app-shadow-raised: 0 16px 40px -20px rgb(0 0 0 / 0.8);
+}
+
+@theme inline {
   --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
 
-  --color-canvas: #f6f7f9;
-  --color-surface: #ffffff;
+  --color-canvas: var(--app-canvas);
+  --color-surface: var(--app-surface);
+  --color-surface-muted: var(--app-surface-muted);
+  --color-line-200: var(--app-line);
+  --color-line-300: var(--app-line-strong);
+  --color-ink-900: var(--app-ink);
+  --color-ink-700: var(--app-ink-muted);
+  --color-ink-600: var(--app-ink-subtle);
 
-  --color-navy-900: #14213d;
-  --color-navy-800: #1d2e52;
+  --color-primary: var(--app-primary);
+  --color-primary-hover: var(--app-primary-hover);
+  --color-on-primary: var(--app-on-primary);
 
-  --color-green-600: #159a6c;
-  --color-green-700: #0e7a55;
-  --color-green-50: #e7f6ef;
+  --color-accent-50: var(--app-accent-soft);
+  --color-accent-100: var(--app-accent-soft-strong);
+  --color-accent-600: var(--app-accent);
+  --color-accent-700: var(--app-accent-hover);
 
-  --color-ink-900: #172033;
-  --color-ink-700: #344054;
-  --color-ink-600: #667085;
+  --color-green-600: var(--app-success);
+  --color-green-700: var(--app-success-strong);
+  --color-green-50: var(--app-success-soft);
+  --color-amber-500: var(--app-warning);
+  --color-amber-700: var(--app-warning-strong);
+  --color-amber-800: var(--app-warning-stronger);
+  --color-amber-50: var(--app-warning-soft);
+  --color-red-700: var(--app-danger-strong);
+  --color-red-50: var(--app-danger-soft);
+  --color-slate-50: var(--app-slate-soft);
+  --color-scrim: var(--app-scrim);
 
-  --color-line-200: #e4e7ec;
-  --color-line-300: #d0d5dd;
-
-  --color-amber-700: #b54708;
-  --color-amber-800: #93370d;
-  --color-amber-50: #fff6e8;
-
-  --color-red-700: #b42318;
-  --color-red-50: #fef3f2;
-
-  --color-slate-50: #f2f4f7;
-
-  --radius-card: 8px;
-  --radius-control: 6px;
+  --radius-card: 12px;
+  --radius-control: 8px;
+  --shadow-card: var(--app-shadow-card);
+  --shadow-raised: var(--app-shadow-raised);
 }
 
 @layer base {
-  :root {
-    color-scheme: light;
-  }
-
   html {
+    background-color: var(--app-canvas);
     -webkit-text-size-adjust: 100%;
   }
 
   body {
     margin: 0;
     min-height: 100dvh;
-    background-color: var(--color-canvas);
-    color: var(--color-ink-900);
+    background-color: var(--app-canvas);
+    color: var(--app-ink);
     font-family: var(--font-sans);
     font-size: 14px;
     line-height: 1.5;
@@ -58,7 +137,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--color-navy-900);
+    outline: 2px solid var(--app-primary);
     outline-offset: 2px;
   }
 

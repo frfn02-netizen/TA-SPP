@@ -16,6 +16,7 @@ import { FormField } from '../../shared/ui/form-field/form-field';
 import { InlineAlert } from '../../shared/ui/inline-alert/inline-alert';
 import { Modal } from '../../shared/ui/modal/modal';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
+import { Select, SelectOption } from '../../shared/ui/select/select';
 import { StatePanel } from '../../shared/ui/state-panel/state-panel';
 import { TableSkeleton } from '../../shared/ui/table-skeleton/table-skeleton';
 
@@ -31,6 +32,7 @@ import { TableSkeleton } from '../../shared/ui/table-skeleton/table-skeleton';
     FormField,
     InlineAlert,
     AppIcon,
+    Select,
   ],
   templateUrl: './kelas-page.html',
 })
@@ -78,6 +80,12 @@ export class KelasPage {
     ]),
   });
 
+  readonly tingkatOptions: SelectOption<Tingkat>[] = [
+    { value: 'X', label: 'X' },
+    { value: 'XI', label: 'XI' },
+    { value: 'XII', label: 'XII' },
+  ];
+
   readonly deleteTarget = signal<Kelas | null>(null);
   readonly deleting = signal(false);
 
@@ -116,9 +124,7 @@ export class KelasPage {
         },
         error: (error: unknown) => {
           this.kelasState.set([]);
-          this.errorState.set(
-            apiErrorMessage(error, 'Data kelas tidak dapat dimuat.'),
-          );
+          this.errorState.set(apiErrorMessage(error, 'Data kelas tidak dapat dimuat.'));
           this.loadingState.set(false);
         },
       });
@@ -180,17 +186,13 @@ export class KelasPage {
         this.formOpen.set(false);
         this.actionErrorState.set(null);
         this.successState.set(
-          current
-            ? 'Data kelas berhasil diperbarui.'
-            : 'Data kelas berhasil ditambahkan.',
+          current ? 'Data kelas berhasil diperbarui.' : 'Data kelas berhasil ditambahkan.',
         );
         this.load();
       },
       error: (error: unknown) => {
         this.submitting.set(false);
-        this.formError.set(
-          apiErrorMessage(error, 'Data kelas tidak dapat disimpan.'),
-        );
+        this.formError.set(apiErrorMessage(error, 'Data kelas tidak dapat disimpan.'));
       },
     });
   }
@@ -224,9 +226,7 @@ export class KelasPage {
         error: (error: unknown) => {
           this.deleting.set(false);
           this.deleteTarget.set(null);
-          this.actionErrorState.set(
-            apiErrorMessage(error, 'Data kelas tidak dapat dihapus.'),
-          );
+          this.actionErrorState.set(apiErrorMessage(error, 'Data kelas tidak dapat dihapus.'));
         },
       });
   }

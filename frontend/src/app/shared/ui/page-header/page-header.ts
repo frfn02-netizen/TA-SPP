@@ -5,7 +5,7 @@ import { Component, input } from '@angular/core';
   template: `
     <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div class="flex flex-col gap-1">
-        <h1 class="text-[26px] font-bold tracking-tight text-navy-900 sm:text-[30px]">
+        <h1 class="text-[26px] font-bold tracking-tight text-ink-900 sm:text-[30px]">
           {{ title() }}
         </h1>
         @if (description()) {

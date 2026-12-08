@@ -4,7 +4,7 @@
 >
   <a
     routerLink="/admin/tagihan/massal"
-    class="inline-flex h-11 items-center justify-center gap-2 rounded-control border border-line-300 bg-surface px-4 text-sm font-medium text-ink-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-900"
+    class="inline-flex h-11 items-center justify-center gap-2 rounded-control border border-line-300 bg-surface px-4 text-sm font-medium text-ink-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
   >
     <app-icon name="Users" [size]="16" />
     Generate Tagihan Massal
@@ -12,7 +12,7 @@
   <button
     type="button"
     (click)="openCreate()"
-    class="inline-flex h-11 items-center justify-center gap-2 rounded-control bg-navy-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-navy-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-900"
+    class="inline-flex h-11 items-center justify-center gap-2 rounded-control bg-primary px-4 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
   >
     <app-icon name="Plus" [size]="16" />
     Tambah Tagihan
@@ -81,38 +81,33 @@
         (input)="onSearch($event)"
         placeholder="Cari nama atau NISN siswa"
         aria-label="Cari tagihan"
-        class="h-11 w-full rounded-control border border-line-300 bg-surface pl-9 pr-3 text-sm text-ink-900 placeholder:text-ink-600/60 focus:border-navy-900"
+        class="h-11 w-full rounded-control border border-line-300 bg-surface pl-9 pr-3 text-sm text-ink-900 placeholder:text-ink-600/60 focus:border-primary"
       />
     </div>
 
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
       <div class="flex items-center gap-2">
         <label for="tagihan-status" class="text-[13px] font-medium text-ink-700">Status</label>
-        <select
-          id="tagihan-status"
+        <app-select
+          selectId="tagihan-status"
+          class="w-48"
+          [options]="statusOptions"
           [value]="statusFilter()"
-          (change)="onStatusFilter($event)"
-          class="h-11 rounded-control border border-line-300 bg-surface px-3 text-sm text-ink-900 focus:border-navy-900"
-        >
-          <option value="ALL">Semua</option>
-          <option value="BELUM_LUNAS">Belum Lunas</option>
-          <option value="LUNAS">Lunas</option>
-        </select>
+          (valueChange)="onStatusFilter($event)"
+        />
       </div>
 
       <div class="flex items-center gap-2">
         <label for="tagihan-siswa" class="text-[13px] font-medium text-ink-700">Siswa</label>
-        <select
-          id="tagihan-siswa"
+        <app-select
+          selectId="tagihan-siswa"
+          class="w-56"
+          [options]="siswaOptions()"
           [value]="siswaFilter()"
-          (change)="onSiswaFilter($event)"
-          class="h-11 max-w-[220px] rounded-control border border-line-300 bg-surface px-3 text-sm text-ink-900 focus:border-navy-900"
-        >
-          <option value="0">Semua siswa</option>
-          @for (siswa of siswaList(); track siswa.id) {
-            <option [value]="siswa.id">{{ siswa.nama }}</option>
-          }
-        </select>
+          [searchable]="true"
+          searchPlaceholder="Cari nama atau NISN"
+          (valueChange)="onSiswaFilter($event)"
+        />
       </div>
 
       @if (hasActiveFilter()) {
@@ -177,9 +172,7 @@
                 <p class="text-xs tabular-money text-ink-600">{{ item.nisn ?? '' }}</p>
               </td>
               <td class="px-5 py-3 text-ink-700">{{ item.tingkat }} {{ item.jurusan }}</td>
-              <td class="px-5 py-3 text-ink-700">
-                {{ monthLabel(item.bulan) }} {{ item.tahun }}
-              </td>
+              <td class="px-5 py-3 text-ink-700">{{ monthLabel(item.bulan) }} {{ item.tahun }}</td>
               <td class="px-5 py-3 text-right tabular-money text-ink-900">
                 {{ formatRupiah(item.nominal) }}
               </td>
@@ -236,10 +229,7 @@
                 {{ item.nisn ?? '' }} · {{ item.tingkat }} {{ item.jurusan }}
               </p>
             </div>
-            <app-status-badge
-              [label]="statusLabel(item.status)"
-              [tone]="statusTone(item.status)"
-            />
+            <app-status-badge [label]="statusLabel(item.status)" [tone]="statusTone(item.status)" />
           </div>
 
           <dl class="mt-3 grid grid-cols-2 gap-3 text-xs">
@@ -310,49 +300,39 @@
       [error]="errorText(siswaId)"
       [hint]="siswaList().length === 0 ? 'Belum ada siswa. Tambahkan siswa terlebih dahulu.' : null"
     >
-      <select
-        id="tagihan-siswa-field"
+      <app-select
+        selectId="tagihan-siswa-field"
         formControlName="siswaId"
-        class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm text-ink-900 focus:border-navy-900"
-        [attr.aria-invalid]="siswaId.invalid && (siswaId.touched || siswaId.dirty)"
-      >
-        <option [ngValue]="0" disabled>Pilih siswa</option>
-        @for (siswa of siswaList(); track siswa.id) {
-          <option [ngValue]="siswa.id">{{ siswaLabel(siswa) }}</option>
-        }
-      </select>
+        [options]="siswaFormOptions()"
+        placeholder="Pilih siswa"
+        [searchable]="true"
+        searchPlaceholder="Cari nama atau NISN"
+        [invalid]="siswaId.invalid && (siswaId.touched || siswaId.dirty)"
+      />
     </app-form-field>
 
     <app-form-field
       label="Tahun Ajaran"
       fieldId="tagihan-ta-field"
       [error]="errorText(tahunAjaranId)"
-      [hint]="tahunAjaranList().length === 0 ? 'Belum ada tahun ajaran. Tambahkan tahun ajaran terlebih dahulu.' : null"
+      [hint]="
+        tahunAjaranList().length === 0
+          ? 'Belum ada tahun ajaran. Tambahkan tahun ajaran terlebih dahulu.'
+          : null
+      "
     >
-      <select
-        id="tagihan-ta-field"
+      <app-select
+        selectId="tagihan-ta-field"
         formControlName="tahunAjaranId"
-        class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm text-ink-900 focus:border-navy-900"
-        [attr.aria-invalid]="tahunAjaranId.invalid && (tahunAjaranId.touched || tahunAjaranId.dirty)"
-      >
-        <option [ngValue]="0" disabled>Pilih tahun ajaran</option>
-        @for (item of tahunAjaranList(); track item.id) {
-          <option [ngValue]="item.id">{{ tahunAjaranLabel(item) }}</option>
-        }
-      </select>
+        [options]="tahunAjaranOptions()"
+        placeholder="Pilih tahun ajaran"
+        [invalid]="tahunAjaranId.invalid && (tahunAjaranId.touched || tahunAjaranId.dirty)"
+      />
     </app-form-field>
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <app-form-field label="Bulan" fieldId="tagihan-bulan" [error]="errorText(bulan)">
-        <select
-          id="tagihan-bulan"
-          formControlName="bulan"
-          class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm text-ink-900 focus:border-navy-900"
-        >
-          @for (month of months; track month.value) {
-            <option [ngValue]="month.value">{{ month.label }}</option>
-          }
-        </select>
+        <app-select selectId="tagihan-bulan" formControlName="bulan" [options]="monthOptions" />
       </app-form-field>
 
       <app-form-field
@@ -365,7 +345,7 @@
           type="number"
           formControlName="tahun"
           inputmode="numeric"
-          class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm tabular-money text-ink-900 focus:border-navy-900"
+          class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm tabular-money text-ink-900 focus:border-primary"
           [attr.aria-invalid]="tahun.invalid && (tahun.touched || tahun.dirty)"
         />
       </app-form-field>
@@ -380,7 +360,7 @@
           type="number"
           formControlName="nominal"
           inputmode="numeric"
-          class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm tabular-money text-ink-900 focus:border-navy-900"
+          class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm tabular-money text-ink-900 focus:border-primary"
           [attr.aria-invalid]="nominal.invalid && (nominal.touched || nominal.dirty)"
         />
       </app-form-field>
@@ -394,7 +374,7 @@
           id="tagihan-jatuh-tempo"
           type="date"
           formControlName="jatuhTempo"
-          class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm text-ink-900 focus:border-navy-900"
+          class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm text-ink-900 focus:border-primary"
           [attr.aria-invalid]="jatuhTempo.invalid && (jatuhTempo.touched || jatuhTempo.dirty)"
         />
       </app-form-field>
@@ -410,7 +390,7 @@
         id="tagihan-keterangan"
         rows="2"
         formControlName="keterangan"
-        class="w-full rounded-control border border-line-300 bg-surface px-3 py-2.5 text-sm text-ink-900 focus:border-navy-900"
+        class="w-full rounded-control border border-line-300 bg-surface px-3 py-2.5 text-sm text-ink-900 focus:border-primary"
       ></textarea>
     </app-form-field>
   </form>
@@ -427,7 +407,7 @@
       type="button"
       (click)="submit()"
       [disabled]="submitting() || siswaList().length === 0 || tahunAjaranList().length === 0"
-      class="inline-flex h-11 items-center justify-center rounded-control bg-navy-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-navy-800 disabled:cursor-not-allowed disabled:opacity-60"
+      class="inline-flex h-11 items-center justify-center rounded-control bg-primary px-4 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
     >
       {{ submitting() ? 'Menyimpan...' : editing() ? 'Simpan Perubahan' : 'Simpan' }}
     </button>

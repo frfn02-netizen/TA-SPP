@@ -22,6 +22,7 @@ const handle = async (payload) => {
     settlement_time: payload.settlement_time,
     status_code: payload.status_code,
     gross_amount: payload.gross_amount,
+    raw: payload,
   };
 };
 

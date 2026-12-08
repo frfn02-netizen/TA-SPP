@@ -14,6 +14,7 @@ import { AppIcon } from '../../shared/ui/app-icon/app-icon';
 import { InlineAlert } from '../../shared/ui/inline-alert/inline-alert';
 import { Modal } from '../../shared/ui/modal/modal';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
+import { Select, SelectOption } from '../../shared/ui/select/select';
 import { StatePanel } from '../../shared/ui/state-panel/state-panel';
 import { StatusBadge } from '../../shared/ui/status-badge/status-badge';
 import { TableSkeleton } from '../../shared/ui/table-skeleton/table-skeleton';
@@ -45,6 +46,7 @@ const MONTHS = [
     InlineAlert,
     StatusBadge,
     AppIcon,
+    Select,
   ],
   templateUrl: './transaksi-page.html',
 })
@@ -65,6 +67,14 @@ export class TransaksiPage {
   readonly statusFilter = this.statusFilterState.asReadonly();
   readonly search = this.searchState.asReadonly();
 
+  readonly statusOptions: SelectOption<StatusFilter>[] = [
+    { value: 'ALL', label: 'Semua' },
+    { value: 'PENDING', label: 'Menunggu Pembayaran' },
+    { value: 'SETTLEMENT', label: 'Lunas' },
+    { value: 'EXPIRE', label: 'Kedaluwarsa' },
+    { value: 'CANCEL', label: 'Dibatalkan' },
+  ];
+
   readonly detailOpen = signal(false);
   readonly detailLoading = signal(false);
   readonly detailError = signal<string | null>(null);
@@ -72,9 +82,10 @@ export class TransaksiPage {
   readonly detailRow = signal<Transaksi | null>(null);
 
   private readonly downloadingState = signal<number | null>(null);
-  private readonly receiptNoticeState = signal<
-    { tone: 'success' | 'error'; message: string } | null
-  >(null);
+  private readonly receiptNoticeState = signal<{
+    tone: 'success' | 'error';
+    message: string;
+  } | null>(null);
 
   readonly downloading = this.downloadingState.asReadonly();
   readonly receiptNotice = this.receiptNoticeState.asReadonly();
@@ -133,9 +144,7 @@ export class TransaksiPage {
         },
         error: (error: unknown) => {
           this.listState.set([]);
-          this.errorState.set(
-            apiErrorMessage(error, 'Data transaksi tidak dapat dimuat.'),
-          );
+          this.errorState.set(apiErrorMessage(error, 'Data transaksi tidak dapat dimuat.'));
           this.loadingState.set(false);
         },
       });
@@ -145,10 +154,11 @@ export class TransaksiPage {
     this.searchState.set((event.target as HTMLInputElement).value);
   }
 
-  onStatusFilter(event: Event): void {
-    this.statusFilterState.set(
-      (event.target as HTMLSelectElement).value as StatusFilter,
-    );
+  onStatusFilter(value: StatusFilter | null): void {
+    if (value === null) {
+      return;
+    }
+    this.statusFilterState.set(value);
   }
 
   clearFilters(): void {
@@ -235,9 +245,7 @@ export class TransaksiPage {
         },
         error: (error: unknown) => {
           this.detail.set(null);
-          this.detailError.set(
-            apiErrorMessage(error, 'Detail transaksi tidak dapat dimuat.'),
-          );
+          this.detailError.set(apiErrorMessage(error, 'Detail transaksi tidak dapat dimuat.'));
           this.detailLoading.set(false);
         },
       });

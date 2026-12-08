@@ -11,11 +11,7 @@ import { apiErrorMessage } from '../../core/http/http-error.util';
 import { controlErrorText } from '../../shared/util/form-errors';
 import { Kelas } from '../../core/kelas/kelas.model';
 import { KelasService } from '../../core/kelas/kelas.service';
-import {
-  JenisKelamin,
-  SiswaListItem,
-  SiswaPayload,
-} from '../../core/siswa/siswa.model';
+import { JenisKelamin, SiswaListItem, SiswaPayload } from '../../core/siswa/siswa.model';
 import { SiswaService } from '../../core/siswa/siswa.service';
 import { AppIcon } from '../../shared/ui/app-icon/app-icon';
 import { ConfirmDialog } from '../../shared/ui/confirm-dialog/confirm-dialog';
@@ -23,6 +19,7 @@ import { FormField } from '../../shared/ui/form-field/form-field';
 import { InlineAlert } from '../../shared/ui/inline-alert/inline-alert';
 import { Modal } from '../../shared/ui/modal/modal';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
+import { Select, SelectOption } from '../../shared/ui/select/select';
 import { StatePanel } from '../../shared/ui/state-panel/state-panel';
 import { TableSkeleton } from '../../shared/ui/table-skeleton/table-skeleton';
 
@@ -38,6 +35,7 @@ import { TableSkeleton } from '../../shared/ui/table-skeleton/table-skeleton';
     FormField,
     InlineAlert,
     AppIcon,
+    Select,
   ],
   templateUrl: './siswa-page.html',
 })
@@ -63,6 +61,18 @@ export class SiswaPage {
 
   readonly kelasList = signal<Kelas[]>([]);
 
+  readonly genderOptions: SelectOption<JenisKelamin>[] = [
+    { value: 'L', label: 'Laki-laki' },
+    { value: 'P', label: 'Perempuan' },
+  ];
+
+  readonly kelasOptions = computed<SelectOption<number>[]>(() =>
+    this.kelasList().map((kelas) => ({
+      value: kelas.id,
+      label: this.kelasLabel(kelas),
+    })),
+  );
+
   readonly filtered = computed(() => {
     const term = this.searchState().trim().toLowerCase();
     if (!term) {
@@ -85,22 +95,14 @@ export class SiswaPage {
   readonly formError = signal<string | null>(null);
 
   readonly form = this.formBuilder.group({
-    nisn: this.formBuilder.control('', [
-      Validators.required,
-      Validators.pattern(/^\d{10}$/),
-    ]),
+    nisn: this.formBuilder.control('', [Validators.required, Validators.pattern(/^\d{10}$/)]),
     nama: this.formBuilder.control('', [
       Validators.required,
       Validators.minLength(2),
       Validators.maxLength(100),
     ]),
-    jenisKelamin: this.formBuilder.control<JenisKelamin>('L', [
-      Validators.required,
-    ]),
-    kelasId: this.formBuilder.control(0, [
-      Validators.required,
-      Validators.min(1),
-    ]),
+    jenisKelamin: this.formBuilder.control<JenisKelamin>('L', [Validators.required]),
+    kelasId: this.formBuilder.control(0, [Validators.required, Validators.min(1)]),
     alamat: this.formBuilder.control('', [
       Validators.required,
       Validators.minLength(5),
@@ -165,9 +167,7 @@ export class SiswaPage {
         },
         error: (error: unknown) => {
           this.siswaState.set([]);
-          this.errorState.set(
-            apiErrorMessage(error, 'Data siswa tidak dapat dimuat.'),
-          );
+          this.errorState.set(apiErrorMessage(error, 'Data siswa tidak dapat dimuat.'));
           this.loadingState.set(false);
         },
       });
@@ -261,17 +261,13 @@ export class SiswaPage {
         this.formOpen.set(false);
         this.actionErrorState.set(null);
         this.successState.set(
-          current
-            ? 'Data siswa berhasil diperbarui.'
-            : 'Data siswa berhasil ditambahkan.',
+          current ? 'Data siswa berhasil diperbarui.' : 'Data siswa berhasil ditambahkan.',
         );
         this.load();
       },
       error: (error: unknown) => {
         this.submitting.set(false);
-        this.formError.set(
-          apiErrorMessage(error, 'Data siswa tidak dapat disimpan.'),
-        );
+        this.formError.set(apiErrorMessage(error, 'Data siswa tidak dapat disimpan.'));
       },
     });
   }

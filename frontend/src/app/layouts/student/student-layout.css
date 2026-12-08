@@ -1,9 +1,9 @@
 .student-nav-active {
-  background-color: var(--color-canvas);
-  color: var(--color-navy-900);
+  background-color: var(--app-accent-soft);
+  color: var(--app-accent-hover);
 }
 
 .student-tab-active {
-  color: var(--color-navy-900);
-  box-shadow: inset 0 2px 0 0 var(--color-green-600);
+  color: var(--app-accent-hover);
+  box-shadow: inset 0 2px 0 0 var(--app-primary);
 }

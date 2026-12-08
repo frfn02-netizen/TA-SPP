@@ -1,4 +1,4 @@
-const snap = require("./midtrans.service");
+const { getSnapClient } = require("./midtrans.service");
 const AppError = require("../../utils/app-error");
 
 const createPayment = async ({
@@ -21,7 +21,7 @@ const createPayment = async ({
 
   try {
     const transaction =
-      await snap.createTransaction(parameter);
+      await getSnapClient().createTransaction(parameter);
 
     if (
       !transaction ||

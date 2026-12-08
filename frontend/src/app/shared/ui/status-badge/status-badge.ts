@@ -5,7 +5,7 @@ import { StatusTone } from '../../util/status';
   selector: 'app-status-badge',
   template: `
     <span
-      class="inline-flex items-center rounded-[4px] px-2 py-1 text-xs font-medium"
+      class="inline-flex items-center rounded-[6px] px-2 py-1 text-xs font-medium ring-1 ring-inset"
       [class]="toneClass()"
     >
       {{ label() }}
@@ -19,13 +19,13 @@ export class StatusBadge {
   readonly toneClass = computed(() => {
     switch (this.tone()) {
       case 'paid':
-        return 'bg-green-50 text-green-700';
+        return 'bg-green-50 text-green-700 ring-green-700/15';
       case 'outstanding':
-        return 'bg-amber-50 text-amber-800';
+        return 'bg-amber-50 text-amber-800 ring-amber-700/15';
       case 'danger':
-        return 'bg-red-50 text-red-700';
+        return 'bg-red-50 text-red-700 ring-red-700/15';
       default:
-        return 'bg-slate-50 text-ink-700';
+        return 'bg-slate-50 text-ink-700 ring-line-300/70';
     }
   });
 }

@@ -1,4 +1,4 @@
-require("dotenv").config();
+require("./helpers/env");
 
 const { test } = require("node:test");
 const assert = require("node:assert");
@@ -9,8 +9,14 @@ const generateOrderId = require("../src/utils/generate-order-id");
 const { verifySignature } = require("../src/services/payment/signature.service");
 const validate = require("../src/middlewares/validate.middleware");
 
-test("mapStatus hanya menghasilkan nilai yang valid untuk ENUM transaksi", () => {
-    const allowed = ["PENDING", "SETTLEMENT", "EXPIRE", "CANCEL"];
+test("mapStatus hanya menghasilkan nilai yang valid untuk ENUM payment_attempt", () => {
+    const allowed = [
+        "PENDING",
+        "SETTLEMENT",
+        "EXPIRE",
+        "CANCEL",
+        "DENY",
+    ];
     const inputs = [
         "capture",
         "settlement",
@@ -34,8 +40,9 @@ test("mapStatus hanya menghasilkan nilai yang valid untuk ENUM transaksi", () =>
     assert.equal(mapStatus("settlement"), "SETTLEMENT");
     assert.equal(mapStatus("capture", "accept"), "SETTLEMENT");
     assert.equal(mapStatus("capture", "challenge"), "PENDING");
+    assert.equal(mapStatus("capture", "deny"), "DENY");
     assert.equal(mapStatus("expire"), "EXPIRE");
-    assert.equal(mapStatus("deny"), "CANCEL");
+    assert.equal(mapStatus("deny"), "DENY");
 });
 
 test("generateOrderId menghasilkan format SPP-YYYYMMDD-XXXXXX", () => {

@@ -1,6 +1,7 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { ThemeService } from '../../core/theme/theme.service';
 import { AppIcon } from '../../shared/ui/app-icon/app-icon';
 import { STUDENT_NAV_ITEMS } from './student-nav';
 
@@ -13,6 +14,7 @@ import { STUDENT_NAV_ITEMS } from './student-nav';
 export class StudentLayout {
   private readonly auth = inject(AuthService);
 
+  readonly theme = inject(ThemeService);
   readonly navItems = STUDENT_NAV_ITEMS;
   readonly username = computed(() => this.auth.user()?.username ?? '');
 

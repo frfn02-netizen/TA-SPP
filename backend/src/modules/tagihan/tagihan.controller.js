@@ -26,7 +26,10 @@ const getById = async (req, res, next) => {
 
 const create = async (req, res, next) => {
     try {
-        const result = await tagihanService.create(req.body);
+        const result = await tagihanService.create(
+            req.body,
+            req.user?.id ?? null
+        );
 
         response.success(
             res,
@@ -44,7 +47,8 @@ const update = async (req, res, next) => {
     try {
         const result = await tagihanService.update(
             req.params.id,
-            req.body
+            req.body,
+            req.user?.id ?? null
         );
 
         response.success(
@@ -61,7 +65,10 @@ const update = async (req, res, next) => {
 const remove = async (req, res, next) => {
     try {
 
-        await tagihanService.remove(req.params.id);
+        await tagihanService.remove(
+            req.params.id,
+            req.user?.id ?? null
+        );
 
         response.success(
             res,
@@ -95,7 +102,10 @@ const bulkGenerate = async (req, res, next) => {
     try {
 
         const result =
-            await tagihanService.bulkGenerate(req.body);
+            await tagihanService.bulkGenerate(
+                req.body,
+                req.user?.id ?? null
+            );
 
         response.success(
             res,

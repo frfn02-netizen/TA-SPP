@@ -2,7 +2,9 @@ USE spp_qris;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
-TRUNCATE TABLE transaksi;
+TRUNCATE TABLE payment_event;
+TRUNCATE TABLE audit_log;
+TRUNCATE TABLE payment_attempt;
 TRUNCATE TABLE tagihan;
 TRUNCATE TABLE siswa;
 TRUNCATE TABLE tahun_ajaran;
@@ -38,7 +40,7 @@ INSERT INTO tagihan (siswa_id, tahun_ajaran_id, bulan, tahun, nominal, jatuh_tem
 (2, 1, 7, 2025, 250000, '2025-07-10', 'LUNAS',       'SPP Juli'),
 (3, 1, 7, 2025, 250000, '2025-07-10', 'BELUM_LUNAS', 'SPP Juli');
 
-INSERT INTO transaksi (
+INSERT INTO payment_attempt (
     tagihan_id,
     order_id,
     gross_amount,

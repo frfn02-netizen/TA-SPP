@@ -1,5 +1,6 @@
 const jwt = require("jsonwebtoken");
 const db = require("../config/database");
+const config = require("../config");
 
 const authMiddleware = async (req, res, next) => {
     let decoded;
@@ -22,7 +23,8 @@ const authMiddleware = async (req, res, next) => {
 
         decoded = jwt.verify(
             token,
-            process.env.JWT_SECRET
+            config.jwt.secret,
+            { algorithms: ["HS256"] }
         );
 
     } catch (err) {

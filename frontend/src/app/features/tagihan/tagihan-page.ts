@@ -17,17 +17,14 @@ import { TahunAjaran } from '../../core/tahun-ajaran/tahun-ajaran.model';
 import { TahunAjaranService } from '../../core/tahun-ajaran/tahun-ajaran.service';
 import { controlErrorText } from '../../shared/util/form-errors';
 import { formatDate, formatRupiahFrom } from '../../shared/util/format';
-import {
-  BillStatus,
-  billStatusLabel,
-  billStatusTone,
-} from '../../shared/util/status';
+import { BillStatus, billStatusLabel, billStatusTone } from '../../shared/util/status';
 import { AppIcon } from '../../shared/ui/app-icon/app-icon';
 import { ConfirmDialog } from '../../shared/ui/confirm-dialog/confirm-dialog';
 import { FormField } from '../../shared/ui/form-field/form-field';
 import { InlineAlert } from '../../shared/ui/inline-alert/inline-alert';
 import { Modal } from '../../shared/ui/modal/modal';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
+import { Select, SelectOption } from '../../shared/ui/select/select';
 import { StatePanel } from '../../shared/ui/state-panel/state-panel';
 import { StatusBadge } from '../../shared/ui/status-badge/status-badge';
 import { TableSkeleton } from '../../shared/ui/table-skeleton/table-skeleton';
@@ -63,6 +60,7 @@ const MONTHS = [
     InlineAlert,
     StatusBadge,
     AppIcon,
+    Select,
   ],
   templateUrl: './tagihan-page.html',
 })
@@ -103,10 +101,40 @@ export class TagihanPage {
   readonly siswaList = signal<SiswaListItem[]>([]);
   readonly tahunAjaranList = signal<TahunAjaran[]>([]);
 
-  readonly months = MONTHS.map((label, index) => ({
+  readonly monthOptions: SelectOption<number>[] = MONTHS.map((label, index) => ({
     value: index + 1,
     label,
   }));
+
+  readonly statusOptions: SelectOption<StatusFilter>[] = [
+    { value: 'ALL', label: 'Semua' },
+    { value: 'BELUM_LUNAS', label: 'Belum Lunas' },
+    { value: 'LUNAS', label: 'Lunas' },
+  ];
+
+  readonly siswaOptions = computed<SelectOption<number>[]>(() => [
+    { value: 0, label: 'Semua siswa' },
+    ...this.siswaList().map((siswa) => ({
+      value: siswa.id,
+      label: siswa.nama,
+      sublabel: siswa.nisn,
+    })),
+  ]);
+
+  readonly siswaFormOptions = computed<SelectOption<number>[]>(() =>
+    this.siswaList().map((siswa) => ({
+      value: siswa.id,
+      label: siswa.nama,
+      sublabel: siswa.nisn,
+    })),
+  );
+
+  readonly tahunAjaranOptions = computed<SelectOption<number>[]>(() =>
+    this.tahunAjaranList().map((item) => ({
+      value: item.id,
+      label: `${item.nama} - ${item.semester === 'GANJIL' ? 'Ganjil' : 'Genap'}`,
+    })),
+  );
 
   readonly filtered = computed(() => {
     const status = this.statusFilterState();
@@ -143,14 +171,8 @@ export class TagihanPage {
   readonly formError = signal<string | null>(null);
 
   readonly form = this.formBuilder.group({
-    siswaId: this.formBuilder.control(0, [
-      Validators.required,
-      Validators.min(1),
-    ]),
-    tahunAjaranId: this.formBuilder.control(0, [
-      Validators.required,
-      Validators.min(1),
-    ]),
+    siswaId: this.formBuilder.control(0, [Validators.required, Validators.min(1)]),
+    tahunAjaranId: this.formBuilder.control(0, [Validators.required, Validators.min(1)]),
     bulan: this.formBuilder.control(1, [
       Validators.required,
       Validators.min(1),
@@ -161,10 +183,7 @@ export class TagihanPage {
       Validators.min(2000),
       Validators.max(2100),
     ]),
-    nominal: this.formBuilder.control(0, [
-      Validators.required,
-      Validators.min(1),
-    ]),
+    nominal: this.formBuilder.control(0, [Validators.required, Validators.min(1)]),
     jatuhTempo: this.formBuilder.control('', [Validators.required]),
     keterangan: this.formBuilder.control('', [Validators.maxLength(255)]),
   });
@@ -225,14 +244,6 @@ export class TagihanPage {
     return MONTHS[bulan - 1] ?? '-';
   }
 
-  siswaLabel(siswa: SiswaListItem): string {
-    return `${siswa.nama} (${siswa.nisn})`;
-  }
-
-  tahunAjaranLabel(item: TahunAjaran): string {
-    return `${item.nama} - ${item.semester === 'GANJIL' ? 'Ganjil' : 'Genap'}`;
-  }
-
   load(): void {
     this.loadingState.set(true);
     this.errorState.set(null);
@@ -247,9 +258,7 @@ export class TagihanPage {
         },
         error: (error: unknown) => {
           this.listState.set([]);
-          this.errorState.set(
-            apiErrorMessage(error, 'Data tagihan tidak dapat dimuat.'),
-          );
+          this.errorState.set(apiErrorMessage(error, 'Data tagihan tidak dapat dimuat.'));
           this.loadingState.set(false);
         },
       });
@@ -279,16 +288,18 @@ export class TagihanPage {
     this.searchState.set((event.target as HTMLInputElement).value);
   }
 
-  onStatusFilter(event: Event): void {
-    this.statusFilterState.set(
-      (event.target as HTMLSelectElement).value as StatusFilter,
-    );
+  onStatusFilter(value: StatusFilter | null): void {
+    if (value === null) {
+      return;
+    }
+    this.statusFilterState.set(value);
   }
 
-  onSiswaFilter(event: Event): void {
-    this.siswaFilterState.set(
-      Number((event.target as HTMLSelectElement).value),
-    );
+  onSiswaFilter(value: number | null): void {
+    if (value === null) {
+      return;
+    }
+    this.siswaFilterState.set(value);
   }
 
   clearFilters(): void {
@@ -407,17 +418,13 @@ export class TagihanPage {
         this.formOpen.set(false);
         this.actionErrorState.set(null);
         this.successState.set(
-          current
-            ? 'Tagihan berhasil diperbarui.'
-            : 'Tagihan berhasil dibuat.',
+          current ? 'Tagihan berhasil diperbarui.' : 'Tagihan berhasil dibuat.',
         );
         this.load();
       },
       error: (error: unknown) => {
         this.submitting.set(false);
-        this.formError.set(
-          apiErrorMessage(error, 'Tagihan tidak dapat disimpan.'),
-        );
+        this.formError.set(apiErrorMessage(error, 'Tagihan tidak dapat disimpan.'));
       },
     });
   }
@@ -451,9 +458,7 @@ export class TagihanPage {
         error: (error: unknown) => {
           this.deleting.set(false);
           this.deleteTarget.set(null);
-          this.actionErrorState.set(
-            apiErrorMessage(error, 'Tagihan tidak dapat dihapus.'),
-          );
+          this.actionErrorState.set(apiErrorMessage(error, 'Tagihan tidak dapat dihapus.'));
         },
       });
   }

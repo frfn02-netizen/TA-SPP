@@ -12,7 +12,7 @@ const PAGE_HEIGHT = 210;
 const MARGIN = 14;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
 
-const NAVY: Rgb = [20, 33, 61];
+const PLUM: Rgb = [30, 16, 51];
 const GREEN: Rgb = [21, 154, 108];
 const INK900: Rgb = [23, 32, 51];
 const INK600: Rgb = [102, 112, 133];
@@ -37,12 +37,7 @@ export class ReceiptPdfService {
       doc.setTextColor(color[0], color[1], color[2]);
     };
 
-    const rule = (
-      atY: number,
-      width = 0.25,
-      color: Rgb = LINE,
-      x = MARGIN,
-    ): void => {
+    const rule = (atY: number, width = 0.25, color: Rgb = LINE, x = MARGIN): void => {
       doc.setDrawColor(color[0], color[1], color[2]);
       doc.setLineWidth(width);
       doc.line(x, atY, PAGE_WIDTH - x, atY);
@@ -81,33 +76,25 @@ export class ReceiptPdfService {
         const logoWidth = ratio >= 1 ? box : box * ratio;
         const logoHeight = ratio >= 1 ? box / ratio : box;
         try {
-          doc.addImage(
-            logo.dataUrl,
-            'PNG',
-            MARGIN,
-            base,
-            logoWidth,
-            logoHeight,
-            LOGO_ALIAS,
-          );
+          doc.addImage(logo.dataUrl, 'PNG', MARGIN, base, logoWidth, logoHeight, LOGO_ALIAS);
         } catch {
           // Abaikan; header tetap valid tanpa logo.
         }
       }
 
       // Header: teks dipusatkan terhadap halaman, logo independen di kiri.
-      font('bold', 13, NAVY);
+      font('bold', 13, PLUM);
       doc.text('BUKTI PEMBAYARAN SPP', centerX, base + 7, { align: 'center' });
       font('normal', 8.5, INK600);
       doc.text('SISTEM ADMINISTRASI PEMBAYARAN SPP', centerX, base + 13, {
         align: 'center',
       });
-      font('bold', 10, NAVY);
+      font('bold', 10, PLUM);
       doc.text(SCHOOL_NAME, centerX, base + 19.5, {
         align: 'center',
       });
 
-      rule(base + 26, 0.6, NAVY);
+      rule(base + 26, 0.6, PLUM);
 
       let ly = base + 33;
       ly = pair('Nama Siswa', data.studentName, ly);
@@ -130,13 +117,7 @@ export class ReceiptPdfService {
       if (data.description) {
         ly = pair('Keterangan', data.description, ly);
       }
-      ly = pair(
-        'Nominal Pembayaran',
-        formatRupiah(data.paidAmount),
-        ly,
-        INK900,
-        12,
-      );
+      ly = pair('Nominal Pembayaran', formatRupiah(data.paidAmount), ly, INK900, 12);
       ly = pair('Status Pembayaran', 'LUNAS', ly, GREEN, 10);
 
       const footerTop = Math.max(base + 104, ly + 6);
@@ -150,11 +131,7 @@ export class ReceiptPdfService {
         MARGIN,
         footerTop + 5,
       );
-      doc.text(
-        `Tanggal cetak: ${formatReceiptDate(data.generatedAt)}`,
-        MARGIN,
-        footerTop + 10,
-      );
+      doc.text(`Tanggal cetak: ${formatReceiptDate(data.generatedAt)}`, MARGIN, footerTop + 10);
     };
 
     // Satu struk saja (tanpa salinan kedua, tanpa garis potong).

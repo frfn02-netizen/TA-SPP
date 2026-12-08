@@ -85,10 +85,7 @@ export function buildReceiptData(
     orderId: transaksi.order_id,
     transactionStatus: transaksi.transaction_status,
     paymentTime:
-      transaksi.settlement_time ??
-      transaksi.paid_at ??
-      transaksi.transaction_time ??
-      null,
+      transaksi.settlement_time ?? transaksi.paid_at ?? transaksi.transaction_time ?? null,
     paymentMethod: formatPaymentMethod(transaksi.payment_type),
     paidAmount: toNumber(transaksi.gross_amount),
     billAmount: tagihan.nominal != null ? toNumber(tagihan.nominal) : null,
@@ -127,9 +124,7 @@ export function mapReceiptFetchError(error: unknown): string {
   return 'Data transaksi tidak dapat dimuat untuk membuat struk.';
 }
 
-export function formatPaymentMethod(
-  method: string | null | undefined,
-): string | null {
+export function formatPaymentMethod(method: string | null | undefined): string | null {
   if (!method) {
     return null;
   }

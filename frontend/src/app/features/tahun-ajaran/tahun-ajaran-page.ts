@@ -19,6 +19,7 @@ import { FormField } from '../../shared/ui/form-field/form-field';
 import { InlineAlert } from '../../shared/ui/inline-alert/inline-alert';
 import { Modal } from '../../shared/ui/modal/modal';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
+import { Select, SelectOption } from '../../shared/ui/select/select';
 import { StatePanel } from '../../shared/ui/state-panel/state-panel';
 import { StatusBadge } from '../../shared/ui/status-badge/status-badge';
 import { TableSkeleton } from '../../shared/ui/table-skeleton/table-skeleton';
@@ -35,6 +36,7 @@ import { TableSkeleton } from '../../shared/ui/table-skeleton/table-skeleton';
     InlineAlert,
     StatusBadge,
     AppIcon,
+    Select,
   ],
   templateUrl: './tahun-ajaran-page.html',
 })
@@ -66,10 +68,13 @@ export class TahunAjaranPage {
       Validators.minLength(4),
       Validators.maxLength(20),
     ]),
-    semester: this.formBuilder.control<Semester>('GANJIL', [
-      Validators.required,
-    ]),
+    semester: this.formBuilder.control<Semester>('GANJIL', [Validators.required]),
   });
+
+  readonly semesterOptions: SelectOption<Semester>[] = [
+    { value: 'GANJIL', label: 'Ganjil' },
+    { value: 'GENAP', label: 'Genap' },
+  ];
 
   constructor() {
     this.load();
@@ -103,9 +108,7 @@ export class TahunAjaranPage {
         },
         error: (error: unknown) => {
           this.listState.set([]);
-          this.errorState.set(
-            apiErrorMessage(error, 'Data tahun ajaran tidak dapat dimuat.'),
-          );
+          this.errorState.set(apiErrorMessage(error, 'Data tahun ajaran tidak dapat dimuat.'));
           this.loadingState.set(false);
         },
       });
@@ -153,9 +156,7 @@ export class TahunAjaranPage {
         },
         error: (error: unknown) => {
           this.submitting.set(false);
-          this.formError.set(
-            apiErrorMessage(error, 'Tahun ajaran tidak dapat disimpan.'),
-          );
+          this.formError.set(apiErrorMessage(error, 'Tahun ajaran tidak dapat disimpan.'));
         },
       });
   }
@@ -175,9 +176,7 @@ export class TahunAjaranPage {
         },
         error: (error: unknown) => {
           this.activatingId.set(null);
-          this.actionErrorState.set(
-            apiErrorMessage(error, 'Tahun ajaran tidak dapat diaktifkan.'),
-          );
+          this.actionErrorState.set(apiErrorMessage(error, 'Tahun ajaran tidak dapat diaktifkan.'));
         },
       });
   }

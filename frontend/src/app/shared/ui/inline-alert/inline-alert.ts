@@ -17,7 +17,7 @@ export type AlertTone = 'success' | 'error' | 'info';
       @if (dismissible()) {
         <button
           type="button"
-          class="-mr-1 -mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-control transition-colors hover:bg-black/5"
+          class="-mr-1 -mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-control transition-colors hover:bg-ink-900/5"
           (click)="dismissed.emit()"
           aria-label="Tutup pesan"
         >

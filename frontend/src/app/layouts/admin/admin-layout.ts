@@ -1,10 +1,6 @@
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import {
-  NavigationEnd,
-  Router,
-  RouterOutlet,
-} from '@angular/router';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { AdminSidebar } from './admin-sidebar';
@@ -15,6 +11,7 @@ import { adminPageTitle } from './admin-nav';
   selector: 'app-admin-layout',
   imports: [RouterOutlet, AdminSidebar, AdminTopbar],
   templateUrl: './admin-layout.html',
+  styleUrl: './admin-layout.css',
 })
 export class AdminLayout {
   private readonly router = inject(Router);

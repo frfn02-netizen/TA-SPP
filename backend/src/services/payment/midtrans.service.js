@@ -1,18 +1,42 @@
 const midtransClient = require("midtrans-client");
+const config = require("../../config");
 
-const serverKey = process.env.MIDTRANS_SERVER_KEY;
-const clientKey = process.env.MIDTRANS_CLIENT_KEY;
+/*
+|--------------------------------------------------------------------------
+| SNAP CLIENT
+|--------------------------------------------------------------------------
+| Client dibuat lazy agar test dapat memasang fake client sebelum import
+| pertama tanpa menyentuh jaringan.
+*/
 
-if (!serverKey) {
-  throw new Error(
-    "MIDTRANS_SERVER_KEY belum diisi."
-  );
-}
+const buildSnapClient = () =>
+  new midtransClient.Snap({
+    isProduction: config.midtrans.isProduction,
+    serverKey: config.midtrans.serverKey,
+    clientKey: config.midtrans.clientKey,
+  });
 
-const snap = new midtransClient.Snap({
-  isProduction: process.env.MIDTRANS_IS_PRODUCTION === "true",
-  serverKey,
-  clientKey,
-});
+let snapClient = null;
 
-module.exports = snap;
+const getSnapClient = () => {
+  if (!snapClient) {
+    snapClient = buildSnapClient();
+  }
+
+  return snapClient;
+};
+
+const setSnapClient = (client) => {
+  snapClient = client;
+};
+
+const resetSnapClient = () => {
+  snapClient = null;
+};
+
+module.exports = {
+  buildSnapClient,
+  getSnapClient,
+  setSnapClient,
+  resetSnapClient,
+};

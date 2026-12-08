@@ -1,0 +1,115 @@
+<button
+  #trigger
+  type="button"
+  [id]="selectId()"
+  [attr.aria-label]="ariaLabel() || null"
+  [attr.aria-describedby]="ariaDescribedBy() || null"
+  [attr.aria-expanded]="isOpen()"
+  [attr.aria-controls]="listboxId"
+  [attr.aria-activedescendant]="isOpen() && !searchable() ? activeDescendant() : null"
+  [attr.aria-invalid]="invalid() || null"
+  role="combobox"
+  aria-haspopup="listbox"
+  [disabled]="isDisabled()"
+  (click)="toggle()"
+  (blur)="onTriggerBlur($event)"
+  class="inline-flex w-full items-center justify-between gap-2 rounded-control border bg-surface px-3 text-sm transition-colors hover:bg-slate-50 focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 disabled:cursor-not-allowed disabled:opacity-60"
+  [class.h-11]="size() === 'md'"
+  [class.h-9]="size() === 'sm'"
+  [class.border-line-300]="!invalid() && !isOpen()"
+  [class.border-red-700]="invalid() && !isOpen()"
+  [class.border-primary]="isOpen()"
+>
+  <span
+    class="min-w-0 flex-1 truncate text-left"
+    [class.text-ink-900]="hasSelection()"
+    [class.text-ink-600]="!hasSelection()"
+  >
+    {{ displayLabel() }}
+  </span>
+  <span
+    class="shrink-0 text-ink-600 transition-transform duration-150"
+    [class.rotate-180]="isOpen()"
+  >
+    <app-icon name="ChevronDown" [size]="16" />
+  </span>
+</button>
+
+@if (isOpen()) {
+  <div
+    #menu
+    class="select-popover fixed z-[80] flex flex-col overflow-hidden rounded-card border border-line-200 bg-surface shadow-raised"
+    role="presentation"
+    [attr.data-placement]="placement()"
+    [style.top.px]="menuTop()"
+    [style.bottom.px]="menuBottom()"
+    [style.left.px]="menuLeft()"
+    [style.width.px]="menuWidth()"
+    [style.maxHeight.px]="menuMaxHeight()"
+  >
+    @if (searchable()) {
+      <div class="shrink-0 border-b border-line-200 p-2">
+        <div class="relative">
+          <app-icon
+            name="Search"
+            [size]="15"
+            iconClass="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-600"
+          />
+          <input
+            #searchInput
+            type="text"
+            [value]="searchTerm()"
+            (input)="onSearchInput($event)"
+            [placeholder]="searchPlaceholder()"
+            [attr.aria-label]="searchPlaceholder()"
+            [attr.aria-controls]="listboxId"
+            [attr.aria-activedescendant]="activeDescendant()"
+            autocomplete="off"
+            class="h-9 w-full rounded-control border border-line-300 bg-surface pl-8 pr-2.5 text-sm text-ink-900 placeholder:text-ink-600/60 focus:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
+          />
+        </div>
+      </div>
+    }
+
+    <ul
+      #list
+      [id]="listboxId"
+      role="listbox"
+      [attr.aria-label]="ariaLabel() || null"
+      class="select-list min-h-0 flex-1 overflow-y-auto py-1"
+    >
+      @for (option of filteredOptions(); track option.value; let index = $index) {
+        <li
+          [id]="optionId(index)"
+          role="option"
+          [attr.aria-selected]="isSelected(option)"
+          [attr.aria-disabled]="option.disabled || null"
+          [attr.data-active]="activeIndex() === index"
+          (click)="selectOption(option)"
+          (mouseenter)="setActive(index)"
+          class="flex cursor-pointer items-start gap-2 px-3 py-2 text-sm text-ink-900 transition-colors"
+          [class.bg-accent-50]="activeIndex() === index"
+          [class.font-medium]="isSelected(option)"
+          [class.cursor-not-allowed]="option.disabled"
+          [class.opacity-50]="option.disabled"
+        >
+          <span class="min-w-0 flex-1">
+            <span class="block truncate">{{ option.label }}</span>
+            @if (option.sublabel) {
+              <span class="mt-0.5 block truncate text-xs font-normal text-ink-600">
+                {{ option.sublabel }}
+              </span>
+            }
+          </span>
+          @if (isSelected(option)) {
+            <app-icon name="Check" [size]="16" iconClass="mt-0.5 shrink-0 text-accent-600" />
+          }
+        </li>
+      } @empty {
+        <li class="px-3 py-6 text-center text-sm text-ink-600" role="presentation">
+          Tidak ada hasil
+        </li>
+      }
+    </ul>
+  </div>
+}

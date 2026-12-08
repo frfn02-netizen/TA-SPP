@@ -9,21 +9,29 @@ export type StatSize = 'default' | 'large';
   selector: 'app-stat-card',
   imports: [AppIcon],
   template: `
-    <article class="flex h-full flex-col rounded-card border" [class]="containerClass()">
+    <article
+      class="flex h-full flex-col rounded-card border border-line-200 bg-surface shadow-card"
+      [class]="containerClass()"
+    >
       <div class="flex items-start justify-between gap-3">
-        <p class="text-[13px] font-medium leading-snug" [class]="labelClass()">
+        <p class="min-h-9 text-[13px] font-medium leading-snug text-ink-600">
           {{ label() }}
         </p>
-        <app-icon [name]="icon()" [size]="iconSize()" [iconClass]="iconClass()" />
+        <span
+          class="inline-flex shrink-0 items-center justify-center rounded-[10px]"
+          [class]="tileClass()"
+        >
+          <app-icon [name]="icon()" [size]="iconSize()" [iconClass]="iconClass()" />
+        </span>
       </div>
       <p
-        class="mt-3 font-bold leading-none text-ink-900 tabular-money"
+        class="mt-3 font-semibold leading-none tracking-tight text-ink-900 tabular-money"
         [class]="valueClass()"
       >
         {{ valueText() }}
       </p>
-      @if (hint()) {
-        <p class="mt-2 text-xs font-medium" [class]="hintClass()">{{ hint() }}</p>
+      @if (hint(); as hint) {
+        <p class="mt-3 text-xs font-medium" [class]="hintClass()">{{ hint }}</p>
       }
     </article>
   `,
@@ -43,27 +51,26 @@ export class StatCard {
 
   readonly iconSize = computed(() => (this.size() === 'large' ? 20 : 18));
 
-  readonly valueClass = computed(() =>
-    this.size() === 'large'
-      ? 'text-[26px] sm:text-[30px]'
-      : 'text-[26px]',
-  );
-
-  readonly containerClass = computed(() => {
-    const pad = this.size() === 'large' ? 'p-6' : 'p-5';
-    switch (this.tone()) {
-      case 'pay':
-        return `border-line-200 bg-surface ${pad}`;
-      case 'attention':
-        return `border-amber-700/25 bg-amber-50 ${pad}`;
-      default:
-        return `border-line-200 bg-surface ${pad}`;
+  readonly valueClass = computed(() => {
+    if (this.format() === 'currency') {
+      return 'text-[22px] sm:text-[24px]';
     }
+    return this.size() === 'large' ? 'text-[24px] sm:text-[26px]' : 'text-[26px]';
   });
 
-  readonly labelClass = computed(() =>
-    this.tone() === 'attention' ? 'text-amber-800' : 'text-ink-600',
-  );
+  readonly containerClass = computed(() => (this.size() === 'large' ? 'p-5 sm:p-6' : 'p-5'));
+
+  readonly tileClass = computed(() => {
+    const base = this.size() === 'large' ? 'h-10 w-10' : 'h-9 w-9';
+    switch (this.tone()) {
+      case 'pay':
+        return `${base} bg-green-50`;
+      case 'attention':
+        return `${base} bg-amber-50`;
+      default:
+        return `${base} bg-slate-50`;
+    }
+  });
 
   readonly iconClass = computed(() => {
     switch (this.tone()) {

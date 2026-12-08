@@ -1,257 +1,377 @@
 const db = require("../../config/database");
 
-const create = async (
-  executor,
-  {
-    tagihanId,
-    orderId,
-    grossAmount,
-    snapToken,
-    paymentUrl,
-    transactionStatus,
-  }
-) => {
-  const [result] = await executor.execute(
-    `
-    INSERT INTO transaksi
-    (
-      tagihan_id,
-      order_id,
-      gross_amount,
-      snap_token,
-      payment_url,
-      transaction_status
-    )
-    VALUES (?, ?, ?, ?, ?, ?)
-    `,
-    [
-      tagihanId,
-      orderId,
-      grossAmount,
-      snapToken,
-      paymentUrl,
-      transactionStatus,
-    ]
-  );
+/*
+|--------------------------------------------------------------------------
+| CHARGE CREATION
+|--------------------------------------------------------------------------
+| The tagihan row is locked before any attempt is created. This serializes
+| concurrent POST /transaksi requests for the same bill.
+*/
 
-  return result.insertId;
-};
-
-const findAll = async () => {
-  const [rows] = await db.execute(`
-    SELECT
-      t.*,
-      s.nama,
-      tg.bulan,
-      tg.tahun
-    FROM transaksi t
-    JOIN tagihan tg
-      ON tg.id = t.tagihan_id
-    JOIN siswa s
-      ON s.id = tg.siswa_id
-    ORDER BY t.created_at DESC
-  `);
-
-  return rows;
-};
-
-const findById = async (id) => {
-  const [rows] = await db.execute(
-    `
-    SELECT *
-    FROM transaksi
-    WHERE id = ?
-    LIMIT 1
-    `,
-    [id]
-  );
-
-  return rows[0];
-};
-
-const findByTagihanId = async (tagihanId) => {
-  const [rows] = await db.execute(
-    `
-    SELECT *
-    FROM transaksi
-    WHERE tagihan_id = ?
-    LIMIT 1
-    `,
-    [tagihanId]
-  );
-
-  return rows[0];
-};
-
-const findByOrderId = async (orderId) => {
-  const [rows] = await db.execute(
-    `
-    SELECT *
-    FROM transaksi
-    WHERE order_id = ?
-    LIMIT 1
-    `,
-    [orderId]
-  );
-
-  return rows[0];
-};
-
-const updatePayment = async (
-  executor,
-  {
-    id,
-    orderId,
-    grossAmount,
-    snapToken,
-    paymentUrl,
-  }
-) => {
-  await executor.execute(
-    `
-    UPDATE transaksi
-    SET
-      order_id = ?,
-      gross_amount = ?,
-      snap_token = ?,
-      payment_url = ?,
-      transaction_status = 'PENDING',
-      payment_type = NULL,
-      transaction_time = NULL,
-      settlement_time = NULL,
-      paid_at = NULL,
-      midtrans_response = NULL
-    WHERE id = ?
-    `,
-    [
-      orderId,
-      grossAmount,
-      snapToken,
-      paymentUrl,
-      id,
-    ]
-  );
-};
-
-const updateStatus = async (
-  executor,
-  {
-    orderId,
-    transactionStatus,
-    paymentType,
-    transactionTime,
-    settlementTime,
-    paidAt,
-    midtransResponse,
-  }
-) => {
-  await executor.execute(
-    `
-    UPDATE transaksi
-    SET
-      transaction_status = ?,
-      payment_type = ?,
-      transaction_time = ?,
-      settlement_time = ?,
-      paid_at = ?,
-      midtrans_response = ?
-    WHERE order_id = ?
-    `,
-    [
-      transactionStatus,
-      paymentType,
-      transactionTime,
-      settlementTime,
-      paidAt,
-      JSON.stringify(midtransResponse),
-      orderId,
-    ]
-  );
-};
-const findByUserId = async (userId) => {
-
-    const [rows] = await db.execute(
+const lockTagihan = async (conn, tagihanId) => {
+    const [rows] = await conn.execute(
         `
         SELECT
             t.*,
+            s.user_id,
+            s.nama
+        FROM tagihan t
+        JOIN siswa s
+            ON s.id = t.siswa_id
+        WHERE t.id = ?
+        LIMIT 1
+        FOR UPDATE
+        `,
+        [tagihanId]
+    );
 
+    return rows[0];
+};
+
+const findActivePendingAttempt = async (conn, tagihanId) => {
+    const [rows] = await conn.execute(
+        `
+        SELECT *
+        FROM payment_attempt
+        WHERE
+            tagihan_id = ?
+            AND transaction_status = 'PENDING'
+            AND expires_at > NOW()
+        ORDER BY id DESC
+        LIMIT 1
+        FOR UPDATE
+        `,
+        [tagihanId]
+    );
+
+    return rows[0];
+};
+
+const supersedePendingAttempts = async (conn, tagihanId) => {
+    const [result] = await conn.execute(
+        `
+        UPDATE payment_attempt
+        SET
+            transaction_status = 'SUPERSEDED',
+            superseded_at = NOW()
+        WHERE
+            tagihan_id = ?
+            AND transaction_status = 'PENDING'
+        `,
+        [tagihanId]
+    );
+
+    return result.affectedRows;
+};
+
+const createAttempt = async (
+    conn,
+    {
+        tagihanId,
+        orderId,
+        grossAmount,
+    }
+) => {
+    const [result] = await conn.execute(
+        `
+        INSERT INTO payment_attempt
+        (
+            tagihan_id,
+            order_id,
+            gross_amount,
+            transaction_status,
+            expires_at
+        )
+        VALUES (?, ?, ?, 'PENDING', DATE_ADD(NOW(), INTERVAL 24 HOUR))
+        `,
+        [tagihanId, orderId, grossAmount]
+    );
+
+    return result.insertId;
+};
+
+const setAttemptPayment = async (
+    conn,
+    id,
+    {
+        snapToken,
+        paymentUrl,
+    }
+) => {
+    await conn.execute(
+        `
+        UPDATE payment_attempt
+        SET
+            snap_token = ?,
+            payment_url = ?
+        WHERE
+            id = ?
+            AND transaction_status = 'PENDING'
+        `,
+        [snapToken, paymentUrl, id]
+    );
+};
+
+const markAttemptFailed = async (conn, id, reason) => {
+    await conn.execute(
+        `
+        UPDATE payment_attempt
+        SET
+            transaction_status = 'FAILED',
+            failure_reason = ?
+        WHERE
+            id = ?
+            AND transaction_status = 'PENDING'
+        `,
+        [String(reason ?? "Gateway error").slice(0, 255), id]
+    );
+};
+
+/*
+|--------------------------------------------------------------------------
+| WEBHOOK PROCESSING
+|--------------------------------------------------------------------------
+| payment_event is inserted before the attempt is locked. Its unique
+| event_key is the deduplication guard.
+*/
+
+const insertPaymentEvent = async (
+    conn,
+    {
+        orderId,
+        eventKey,
+        transactionStatus,
+        statusCode,
+        grossAmount,
+        transactionTime,
+        settlementTime,
+        rawPayload,
+    }
+) => {
+    const [result] = await conn.execute(
+        `
+        INSERT INTO payment_event
+        (
+            provider,
+            order_id,
+            event_key,
+            transaction_status,
+            status_code,
+            gross_amount,
+            transaction_time,
+            settlement_time,
+            raw_payload,
+            outcome
+        )
+        VALUES ('MIDTRANS', ?, ?, ?, ?, ?, ?, ?, ?, 'RECEIVED')
+        `,
+        [
+            orderId,
+            eventKey,
+            transactionStatus,
+            statusCode,
+            grossAmount,
+            transactionTime,
+            settlementTime,
+            JSON.stringify(rawPayload),
+        ]
+    );
+
+    return result.insertId;
+};
+
+const finishPaymentEvent = async (
+    conn,
+    id,
+    {
+        attemptId = null,
+        tagihanId = null,
+        outcome,
+    }
+) => {
+    await conn.execute(
+        `
+        UPDATE payment_event
+        SET
+            attempt_id = COALESCE(?, attempt_id),
+            tagihan_id = COALESCE(?, tagihan_id),
+            outcome = ?
+        WHERE id = ?
+        `,
+        [attemptId, tagihanId, outcome, id]
+    );
+};
+
+const lockAttemptByOrderId = async (conn, orderId) => {
+    const [rows] = await conn.execute(
+        `
+        SELECT *
+        FROM payment_attempt
+        WHERE order_id = ?
+        LIMIT 1
+        FOR UPDATE
+        `,
+        [orderId]
+    );
+
+    return rows[0];
+};
+
+const findAttemptByOrderId = async (conn, orderId) => {
+    const [rows] = await conn.execute(
+        `
+        SELECT id, tagihan_id
+        FROM payment_attempt
+        WHERE order_id = ?
+        LIMIT 1
+        `,
+        [orderId]
+    );
+
+    return rows[0];
+};
+
+const updateAttemptStatus = async (
+    conn,
+    id,
+    {
+        transactionStatus,
+        paymentType,
+        transactionTime,
+        settlementTime,
+        paidAt,
+    }
+) => {
+    const [result] = await conn.execute(
+        `
+        UPDATE payment_attempt
+        SET
+            transaction_status = ?,
+            payment_type = ?,
+            transaction_time = ?,
+            settlement_time = ?,
+            paid_at = ?
+        WHERE id = ?
+        `,
+        [
+            transactionStatus,
+            paymentType,
+            transactionTime,
+            settlementTime,
+            paidAt,
+            id,
+        ]
+    );
+
+    return result.affectedRows;
+};
+
+/*
+|--------------------------------------------------------------------------
+| READ MODELS
+|--------------------------------------------------------------------------
+*/
+
+const findAll = async () => {
+    const [rows] = await db.execute(`
+        SELECT
+            pa.*,
+            s.nama,
+            tg.bulan,
+            tg.tahun
+        FROM payment_attempt pa
+        JOIN tagihan tg
+            ON tg.id = pa.tagihan_id
+        JOIN siswa s
+            ON s.id = tg.siswa_id
+        WHERE pa.transaction_status NOT IN ('SUPERSEDED', 'FAILED')
+        ORDER BY pa.created_at DESC
+    `);
+
+    return rows;
+};
+
+const findById = async (id) => {
+    const [rows] = await db.execute(
+        `
+        SELECT *
+        FROM payment_attempt
+        WHERE id = ?
+        LIMIT 1
+        `,
+        [id]
+    );
+
+    return rows[0];
+};
+
+const findByUserId = async (userId) => {
+    const [rows] = await db.execute(
+        `
+        SELECT
+            pa.*,
             tg.bulan,
             tg.tahun,
             tg.nominal,
             tg.status,
-
             s.nama,
             s.nisn
-
-        FROM transaksi t
-
+        FROM payment_attempt pa
         JOIN tagihan tg
-            ON tg.id = t.tagihan_id
-
+            ON tg.id = pa.tagihan_id
         JOIN siswa s
             ON s.id = tg.siswa_id
-
         WHERE s.user_id = ?
-
-        ORDER BY t.created_at DESC
+          AND pa.transaction_status NOT IN ('SUPERSEDED', 'FAILED')
+        ORDER BY pa.created_at DESC
         `,
         [userId]
     );
 
     return rows;
-
 };
 
-const findByIdAndUserId = async (
-    id,
-    userId
-) => {
-
+const findByIdAndUserId = async (id, userId) => {
     const [rows] = await db.execute(
         `
         SELECT
-            t.*,
-
+            pa.*,
             tg.bulan,
             tg.tahun,
             tg.nominal,
             tg.status,
-
             s.nama,
             s.nisn
-
-        FROM transaksi t
-
+        FROM payment_attempt pa
         JOIN tagihan tg
-            ON tg.id = t.tagihan_id
-
+            ON tg.id = pa.tagihan_id
         JOIN siswa s
             ON s.id = tg.siswa_id
-
         WHERE
-            t.id = ?
+            pa.id = ?
             AND s.user_id = ?
-
         LIMIT 1
         `,
-        [
-            id,
-            userId
-        ]
+        [id, userId]
     );
 
     return rows[0];
-
 };
 
 module.exports = {
-  create,
-  findAll,
-  findById,
-  findByTagihanId,
-  findByOrderId,
-  updatePayment,
-  updateStatus,
-  findByUserId,
-  findByIdAndUserId
+    lockTagihan,
+    findActivePendingAttempt,
+    supersedePendingAttempts,
+    createAttempt,
+    setAttemptPayment,
+    markAttemptFailed,
+    insertPaymentEvent,
+    finishPaymentEvent,
+    lockAttemptByOrderId,
+    findAttemptByOrderId,
+    updateAttemptStatus,
+    findAll,
+    findById,
+    findByUserId,
+    findByIdAndUserId,
 };

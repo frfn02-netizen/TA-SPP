@@ -5,7 +5,7 @@
   <button
     type="button"
     (click)="openCreate()"
-    class="inline-flex h-11 items-center justify-center gap-2 rounded-control bg-navy-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-navy-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-900"
+    class="inline-flex h-11 items-center justify-center gap-2 rounded-control bg-primary px-4 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
   >
     <app-icon name="Plus" [size]="16" />
     Tambah Siswa
@@ -63,7 +63,7 @@
         (input)="onSearch($event)"
         placeholder="Cari nama, NISN, atau kelas"
         aria-label="Cari siswa"
-        class="h-11 w-full rounded-control border border-line-300 bg-surface pl-9 pr-3 text-sm text-ink-900 placeholder:text-ink-600/60 focus:border-navy-900"
+        class="h-11 w-full rounded-control border border-line-300 bg-surface pl-9 pr-3 text-sm text-ink-900 placeholder:text-ink-600/60 focus:border-primary"
       />
     </div>
     <p class="text-xs text-ink-600">
@@ -93,7 +93,9 @@
       />
     </div>
   } @else {
-    <div class="mt-4 hidden overflow-hidden rounded-card border border-line-200 bg-surface md:block">
+    <div
+      class="mt-4 hidden overflow-hidden rounded-card border border-line-200 bg-surface md:block"
+    >
       <table class="w-full border-collapse text-sm">
         <thead>
           <tr class="border-b border-line-200 text-left text-[13px] font-medium text-ink-600">
@@ -149,7 +151,9 @@
               <p class="truncate font-semibold text-ink-900">{{ item.nama }}</p>
               <p class="mt-0.5 text-xs tabular-money text-ink-600">{{ item.nisn }}</p>
             </div>
-            <span class="shrink-0 rounded-[4px] bg-slate-50 px-2 py-1 text-xs font-medium text-ink-700">
+            <span
+              class="shrink-0 rounded-[4px] bg-slate-50 px-2 py-1 text-xs font-medium text-ink-700"
+            >
               {{ item.tingkat }} {{ item.jurusan }}
             </span>
           </div>
@@ -193,9 +197,7 @@
   [open]="formOpen()"
   [title]="editing() ? 'Ubah Data Siswa' : 'Tambah Siswa'"
   [description]="
-    editing()
-      ? 'Perbarui data siswa lalu simpan perubahan.'
-      : 'Lengkapi data siswa, lalu simpan.'
+    editing() ? 'Perbarui data siswa lalu simpan perubahan.' : 'Lengkapi data siswa, lalu simpan.'
   "
   size="lg"
   (closed)="closeForm()"
@@ -206,8 +208,7 @@
     }
 
     <p class="text-xs text-ink-600">
-      Kolom bertanda <span class="text-red-700" aria-hidden="true">*</span> wajib
-      diisi.
+      Kolom bertanda <span class="text-red-700" aria-hidden="true">*</span> wajib diisi.
     </p>
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -223,7 +224,7 @@
           formControlName="nisn"
           inputmode="numeric"
           autocomplete="off"
-          class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm tabular-money text-ink-900 focus:border-navy-900"
+          class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm tabular-money text-ink-900 focus:border-primary"
           [attr.aria-required]="true"
           [attr.aria-invalid]="nisn.invalid && (nisn.touched || nisn.dirty)"
         />
@@ -240,7 +241,7 @@
           type="text"
           formControlName="nama"
           autocomplete="off"
-          class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm text-ink-900 focus:border-navy-900"
+          class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm text-ink-900 focus:border-primary"
           [attr.aria-required]="true"
           [attr.aria-invalid]="nama.invalid && (nama.touched || nama.dirty)"
         />
@@ -252,15 +253,12 @@
         [required]="true"
         [error]="errorText(jenisKelamin)"
       >
-        <select
-          id="siswa-jenis-kelamin"
+        <app-select
+          selectId="siswa-jenis-kelamin"
           formControlName="jenisKelamin"
-          class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm text-ink-900 focus:border-navy-900"
-          [attr.aria-required]="true"
-        >
-          <option value="L">Laki-laki</option>
-          <option value="P">Perempuan</option>
-        </select>
+          [options]="genderOptions"
+          [invalid]="jenisKelamin.invalid && (jenisKelamin.touched || jenisKelamin.dirty)"
+        />
       </app-form-field>
 
       <app-form-field
@@ -268,20 +266,19 @@
         fieldId="siswa-kelas"
         [required]="true"
         [error]="errorText(kelasId)"
-        [hint]="kelasList().length === 0 ? 'Belum ada kelas. Tambahkan kelas terlebih dahulu.' : null"
+        [hint]="
+          kelasList().length === 0 ? 'Belum ada kelas. Tambahkan kelas terlebih dahulu.' : null
+        "
       >
-        <select
-          id="siswa-kelas"
+        <app-select
+          selectId="siswa-kelas"
           formControlName="kelasId"
-          class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm text-ink-900 focus:border-navy-900"
-          [attr.aria-required]="true"
-          [attr.aria-invalid]="kelasId.invalid && (kelasId.touched || kelasId.dirty)"
-        >
-          <option [ngValue]="0" disabled>Pilih kelas</option>
-          @for (kelas of kelasList(); track kelas.id) {
-            <option [ngValue]="kelas.id">{{ kelasLabel(kelas) }}</option>
-          }
-        </select>
+          [options]="kelasOptions()"
+          placeholder="Pilih kelas"
+          [searchable]="true"
+          searchPlaceholder="Cari kelas"
+          [invalid]="kelasId.invalid && (kelasId.touched || kelasId.dirty)"
+        />
       </app-form-field>
     </div>
 
@@ -295,7 +292,7 @@
         id="siswa-alamat"
         rows="3"
         formControlName="alamat"
-        class="w-full rounded-control border border-line-300 bg-surface px-3 py-2.5 text-sm text-ink-900 focus:border-navy-900"
+        class="w-full rounded-control border border-line-300 bg-surface px-3 py-2.5 text-sm text-ink-900 focus:border-primary"
         [attr.aria-required]="true"
         [attr.aria-invalid]="alamat.invalid && (alamat.touched || alamat.dirty)"
       ></textarea>
@@ -314,7 +311,7 @@
         formControlName="noHp"
         inputmode="tel"
         autocomplete="off"
-        class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm tabular-money text-ink-900 focus:border-navy-900"
+        class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm tabular-money text-ink-900 focus:border-primary"
         [attr.aria-required]="true"
         [attr.aria-invalid]="noHp.invalid && (noHp.touched || noHp.dirty)"
       />
@@ -333,7 +330,7 @@
       type="button"
       (click)="submit()"
       [disabled]="submitting() || kelasList().length === 0"
-      class="inline-flex h-11 items-center justify-center rounded-control bg-navy-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-navy-800 disabled:cursor-not-allowed disabled:opacity-60"
+      class="inline-flex h-11 items-center justify-center rounded-control bg-primary px-4 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
     >
       {{ submitting() ? 'Menyimpan...' : editing() ? 'Simpan Perubahan' : 'Simpan' }}
     </button>

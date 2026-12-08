@@ -18,10 +18,7 @@ export type ModalSize = 'sm' | 'md' | 'lg';
   template: `
     @if (open()) {
       <div class="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
-        <div
-          class="absolute inset-0 bg-navy-900/50"
-          (click)="requestClose()"
-        ></div>
+        <div class="absolute inset-0 bg-scrim" (click)="requestClose()"></div>
 
         <div
           #panel

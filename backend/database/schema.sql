@@ -1,4 +1,6 @@
-DROP TABLE IF EXISTS transaksi;
+DROP TABLE IF EXISTS payment_event;
+DROP TABLE IF EXISTS audit_log;
+DROP TABLE IF EXISTS payment_attempt;
 DROP TABLE IF EXISTS tagihan;
 DROP TABLE IF EXISTS siswa;
 DROP TABLE IF EXISTS tahun_ajaran;
@@ -116,7 +118,7 @@ CREATE TABLE tagihan (
 
     tahun SMALLINT NOT NULL,
 
-    nominal DECIMAL(12,2) NOT NULL,
+    nominal DECIMAL(15,2) NOT NULL,
 
     jatuh_tempo DATE NOT NULL,
 
@@ -162,20 +164,35 @@ CREATE TABLE tagihan (
     INDEX idx_tagihan_siswa (siswa_id)
 );
 
-CREATE TABLE transaksi (
+/*
+|--------------------------------------------------------------------------
+| PAYMENT ATTEMPTS
+|--------------------------------------------------------------------------
+| Append-only. Satu tagihan boleh punya banyak attempt. order_id dan
+| midtrans_response tidak pernah diubah setelah dibuat.
+*/
+
+CREATE TABLE payment_attempt (
     id INT AUTO_INCREMENT PRIMARY KEY,
 
     tagihan_id INT NOT NULL,
 
     order_id VARCHAR(100) NOT NULL,
 
-    gross_amount DECIMAL(12,2) NOT NULL,
+    provider VARCHAR(30) NOT NULL DEFAULT 'MIDTRANS',
+
+    provider_transaction_id VARCHAR(100) NULL,
+
+    gross_amount DECIMAL(15,2) NOT NULL,
 
     transaction_status ENUM(
         'PENDING',
         'SETTLEMENT',
         'EXPIRE',
-        'CANCEL'
+        'CANCEL',
+        'DENY',
+        'SUPERSEDED',
+        'FAILED'
     ) NOT NULL DEFAULT 'PENDING',
 
     payment_type VARCHAR(50) NULL,
@@ -184,12 +201,19 @@ CREATE TABLE transaksi (
 
     payment_url TEXT NULL,
 
+    expires_at DATETIME NULL,
+
+    superseded_at DATETIME NULL,
+
+    failure_reason VARCHAR(255) NULL,
+
     transaction_time DATETIME NULL,
 
     settlement_time DATETIME NULL,
 
     paid_at DATETIME NULL,
 
+    -- Dipertahankan untuk data legacy. Kode baru tidak menulis kolom ini.
     midtrans_response JSON NULL,
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -197,18 +221,158 @@ CREATE TABLE transaksi (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
     ON UPDATE CURRENT_TIMESTAMP,
 
-    CONSTRAINT fk_transaksi_tagihan
+    CONSTRAINT fk_payment_attempt_tagihan
         FOREIGN KEY (tagihan_id)
         REFERENCES tagihan(id)
         ON UPDATE CASCADE
         ON DELETE RESTRICT,
 
-    CONSTRAINT chk_gross_amount
+    CONSTRAINT chk_attempt_gross_amount
         CHECK (gross_amount > 0),
 
-    UNIQUE KEY uk_order_id (order_id),
+    UNIQUE KEY uk_payment_attempt_order_id (order_id),
 
-    UNIQUE KEY uk_transaksi_tagihan (tagihan_id),
+    INDEX idx_payment_attempt_tagihan_status (
+        tagihan_id,
+        transaction_status
+    ),
 
-    INDEX idx_status (transaction_status)
+    INDEX idx_payment_attempt_status (transaction_status),
+
+    INDEX idx_payment_attempt_created (created_at),
+
+    INDEX idx_payment_attempt_settlement (settlement_time)
 );
+
+/*
+|--------------------------------------------------------------------------
+| PAYMENT EVENTS
+|--------------------------------------------------------------------------
+| Raw webhook log sekaligus deduplication key. event_key = SHA256 dari
+| identitas event Midtrans.
+*/
+
+CREATE TABLE payment_event (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+
+    attempt_id INT NULL,
+    tagihan_id INT NULL,
+
+    provider VARCHAR(30) NOT NULL DEFAULT 'MIDTRANS',
+    order_id VARCHAR(100) NOT NULL,
+
+    event_key CHAR(64) NOT NULL,
+
+    transaction_status VARCHAR(30) NOT NULL,
+    status_code VARCHAR(10) NOT NULL,
+
+    gross_amount DECIMAL(15,2) NOT NULL,
+
+    transaction_time DATETIME NULL,
+    settlement_time DATETIME NULL,
+
+    raw_payload JSON NOT NULL,
+
+    outcome ENUM(
+        'RECEIVED',
+        'PROCESSED',
+        'DUPLICATE',
+        'REJECTED',
+        'IGNORED'
+    ) NOT NULL DEFAULT 'RECEIVED',
+
+    received_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uk_payment_event_key (event_key),
+
+    INDEX idx_payment_event_order (order_id),
+
+    INDEX idx_payment_event_attempt (attempt_id),
+
+    INDEX idx_payment_event_received (received_at),
+
+    CONSTRAINT fk_payment_event_attempt
+        FOREIGN KEY (attempt_id)
+        REFERENCES payment_attempt(id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+
+    CONSTRAINT fk_payment_event_tagihan
+        FOREIGN KEY (tagihan_id)
+        REFERENCES tagihan(id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,
+
+    CONSTRAINT chk_payment_event_amount
+        CHECK (gross_amount > 0)
+);
+
+/*
+|--------------------------------------------------------------------------
+| AUDIT LOG
+|--------------------------------------------------------------------------
+| Append-only. Trigger menolak UPDATE dan DELETE.
+*/
+
+CREATE TABLE audit_log (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+
+    entity_type VARCHAR(50) NOT NULL,
+    entity_id BIGINT NOT NULL,
+
+    action VARCHAR(64) NOT NULL,
+
+    actor_user_id INT NULL,
+
+    before_state JSON NULL,
+    after_state JSON NULL,
+
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    INDEX idx_audit_entity (entity_type, entity_id),
+
+    INDEX idx_audit_created (created_at),
+
+    CONSTRAINT fk_audit_actor
+        FOREIGN KEY (actor_user_id)
+        REFERENCES users(id)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL
+);
+
+-- Trigger append-only hanya bisa dibuat bila server mengizinkannya. Pada
+-- MySQL dengan binary logging aktif, pembuatan trigger membutuhkan SUPER
+-- atau log_bin_trust_function_creators = 1.
+SET @can_trigger := IF(
+    @@log_bin = 0 OR @@log_bin_trust_function_creators = 1,
+    1,
+    0
+);
+
+SET @sql := IF(
+    @can_trigger = 1,
+    'DROP TRIGGER IF EXISTS trg_audit_log_no_update',
+    'DO 0'
+);
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql := IF(
+    @can_trigger = 1,
+    'CREATE TRIGGER trg_audit_log_no_update BEFORE UPDATE ON audit_log FOR EACH ROW SIGNAL SQLSTATE ''45000'' SET MESSAGE_TEXT = ''audit_log is append-only''',
+    'DO 0'
+);
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql := IF(
+    @can_trigger = 1,
+    'DROP TRIGGER IF EXISTS trg_audit_log_no_delete',
+    'DO 0'
+);
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;
+
+SET @sql := IF(
+    @can_trigger = 1,
+    'CREATE TRIGGER trg_audit_log_no_delete BEFORE DELETE ON audit_log FOR EACH ROW SIGNAL SQLSTATE ''45000'' SET MESSAGE_TEXT = ''audit_log is append-only''',
+    'DO 0'
+);
+PREPARE stmt FROM @sql; EXECUTE stmt; DEALLOCATE PREPARE stmt;

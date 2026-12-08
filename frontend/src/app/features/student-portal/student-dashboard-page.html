@@ -1,22 +1,31 @@
-<app-page-header [title]="greeting()" [description]="description()">
+<header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+    <h1 class="text-[26px] font-bold tracking-tight text-ink-900 sm:text-[30px]">
+      {{ greeting() }}
+    </h1>
+    @if (className()) {
+      <span
+        class="inline-flex items-center rounded-full border border-line-200 bg-accent-50 px-2.5 py-1 text-xs font-semibold text-accent-700"
+      >
+        Kelas {{ className() }}
+      </span>
+    }
+  </div>
   <a
     routerLink="/siswa/tagihan"
-    class="inline-flex h-11 items-center justify-center gap-2 rounded-control border border-line-300 bg-surface px-4 text-sm font-medium text-ink-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-900"
+    class="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-control border border-line-300 bg-surface px-4 text-sm font-medium text-ink-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
   >
     <app-icon name="ReceiptText" [size]="16" />
     Lihat Semua Tagihan
   </a>
-</app-page-header>
+</header>
 
 @if (loading()) {
   <div class="mt-6" aria-hidden="true">
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      @for (item of [1, 2, 3, 4]; track item) {
-        <div class="rounded-card border border-line-200 bg-surface p-5">
-          <div class="h-3 w-24 animate-pulse rounded bg-slate-50"></div>
-          <div class="mt-4 h-7 w-20 animate-pulse rounded bg-slate-50"></div>
-        </div>
-      }
+    <div class="rounded-card border border-line-200 bg-surface p-5">
+      <div class="h-3 w-32 animate-pulse rounded bg-slate-50"></div>
+      <div class="mt-4 h-8 w-40 animate-pulse rounded bg-slate-50"></div>
+      <div class="mt-3 h-3 w-24 animate-pulse rounded bg-slate-50"></div>
     </div>
     <div class="mt-6 rounded-card border border-line-200 bg-surface p-5">
       <div class="h-4 w-40 animate-pulse rounded bg-slate-50"></div>
@@ -44,31 +53,49 @@
     />
   </div>
 } @else {
-  <section class="mt-6" aria-label="Ringkasan tagihan">
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <app-stat-card
-        label="Tagihan Belum Lunas"
-        [value]="unpaid().length"
-        icon="Clock"
-        tone="attention"
-        hint="Perlu dibayar"
+  @if (notice(); as noticeMessage) {
+    <div class="mt-6">
+      <app-inline-alert
+        [tone]="noticeMessage.tone"
+        [message]="noticeMessage.message"
+        [dismissible]="true"
+        (dismissed)="dismissNotice()"
       />
-      <app-stat-card
-        label="Total Belum Lunas"
-        [value]="unpaidTotal()"
-        icon="Banknote"
-        format="currency"
-        tone="attention"
-      />
-      <app-stat-card label="Tagihan Lunas" [value]="paidCount()" icon="CircleCheck" tone="pay" />
-      <app-stat-card label="Transaksi" [value]="transaksi().length" icon="CreditCard" />
+    </div>
+  }
+
+  <section
+    class="mt-6 rounded-card border border-line-200 bg-surface p-5"
+    aria-label="Ringkasan tagihan"
+  >
+    <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+      <div class="min-w-0">
+        <p class="text-[13px] font-medium text-ink-600">Total Tagihan Belum Lunas</p>
+        <p class="mt-1 text-3xl font-bold tabular-money text-ink-900">
+          {{ formatRupiah(unpaidTotal()) }}
+        </p>
+        <p class="mt-1 text-xs text-ink-600">{{ unpaid().length }} tagihan perlu dibayar</p>
+      </div>
+      <div class="flex items-center gap-5 sm:gap-6">
+        <div class="min-w-0 sm:text-right">
+          <p class="text-lg font-semibold tabular-money text-ink-900">{{ paidCount() }}</p>
+          <p class="text-xs text-ink-600">Tagihan Lunas</p>
+        </div>
+        <div class="h-10 w-px bg-line-200" aria-hidden="true"></div>
+        <div class="min-w-0 sm:text-right">
+          <p class="text-lg font-semibold tabular-money text-ink-900">{{ transaksi().length }}</p>
+          <p class="text-xs text-ink-600">Riwayat Transaksi</p>
+        </div>
+      </div>
     </div>
   </section>
 
   <section class="mt-6 rounded-card border border-line-200 bg-surface">
-    <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-line-200 px-5 py-4">
+    <div
+      class="flex flex-wrap items-baseline justify-between gap-2 border-b border-line-200 px-5 py-4"
+    >
       <h2 class="text-base font-semibold text-ink-900">Tagihan Belum Lunas</h2>
-      <a routerLink="/siswa/tagihan" class="text-sm font-medium text-navy-900 hover:underline">
+      <a routerLink="/siswa/tagihan" class="text-sm font-medium text-accent-700 hover:underline">
         Lihat semua
       </a>
     </div>
@@ -80,7 +107,9 @@
     } @else {
       <ul>
         @for (item of upcomingUnpaid(); track item.id) {
-          <li class="flex flex-col gap-3 border-b border-line-200 px-5 py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between">
+          <li
+            class="flex flex-col gap-3 border-b border-line-200 px-5 py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between"
+          >
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <p class="font-medium text-ink-900">{{ periodLabel(item.bulan, item.tahun) }}</p>
@@ -88,7 +117,10 @@
               </div>
               <p class="mt-0.5 text-xs text-ink-600">
                 @if (item.tahun_ajaran) {
-                  {{ item.tahun_ajaran }} · Semester {{ item.semester === 'GANJIL' ? 'Ganjil' : 'Genap' }}
+                  {{ item.tahun_ajaran }}
+                  @if (semesterName(item.semester); as semester) {
+                    · {{ semester }}
+                  }
                 } @else {
                   Tagihan SPP
                 }
@@ -97,16 +129,30 @@
                 }
               </p>
             </div>
-            <div class="flex shrink-0 items-center justify-between gap-4 sm:justify-end">
+            <div class="flex items-center justify-between gap-2 sm:justify-end sm:gap-3">
               <span class="text-base font-semibold tabular-money text-ink-900">
                 {{ formatRupiah(item.nominal) }}
               </span>
+              <button
+                type="button"
+                (click)="downloadInvoice(item)"
+                [disabled]="invoiceBusy() !== null"
+                [attr.aria-label]="'Unduh invoice ' + periodLabel(item.bulan, item.tahun)"
+                title="Unduh Invoice PDF"
+                class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-line-300 bg-surface text-ink-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                @if (invoiceBusy() === item.id) {
+                  <app-icon name="LoaderCircle" [size]="16" iconClass="animate-spin" />
+                } @else {
+                  <app-icon name="Download" [size]="16" />
+                }
+              </button>
               <a
                 [routerLink]="['/siswa/pembayaran', item.id]"
-                class="inline-flex h-11 items-center justify-center gap-2 rounded-control bg-navy-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-navy-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-900"
+                class="inline-flex h-9 items-center justify-center gap-1.5 rounded-control bg-primary px-3 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
               >
-                <app-icon name="CreditCard" [size]="16" />
-                Bayar
+                <app-icon name="CreditCard" [size]="15" />
+                {{ isPending(item.id) ? 'Lanjutkan QRIS' : 'Bayar' }}
               </a>
             </div>
           </li>
@@ -116,36 +162,63 @@
   </section>
 
   <section class="mt-6 rounded-card border border-line-200 bg-surface">
-    <div class="flex flex-wrap items-baseline justify-between gap-2 border-b border-line-200 px-5 py-4">
+    <div
+      class="flex flex-wrap items-baseline justify-between gap-2 border-b border-line-200 px-5 py-4"
+    >
       <h2 class="text-base font-semibold text-ink-900">Transaksi Terbaru</h2>
-      <a routerLink="/siswa/riwayat" class="text-sm font-medium text-navy-900 hover:underline">
+      <a routerLink="/siswa/riwayat" class="text-sm font-medium text-accent-700 hover:underline">
         Lihat riwayat
       </a>
     </div>
 
     @if (recentTransactions().length === 0) {
-      <p class="px-5 py-6 text-sm text-ink-600">
-        Belum ada transaksi pembayaran yang tercatat.
-      </p>
+      <p class="px-5 py-6 text-sm text-ink-600">Belum ada transaksi pembayaran yang tercatat.</p>
     } @else {
       <ul>
         @for (trx of recentTransactions(); track trx.id) {
-          <li class="flex flex-col gap-2 border-b border-line-200 px-5 py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between">
+          <li
+            class="flex flex-col gap-2 border-b border-line-200 px-5 py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between"
+          >
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
-                <p class="font-medium tabular-money text-ink-900">{{ trx.order_id }}</p>
+                <p class="font-mono text-[13px] font-medium text-ink-900">{{ trx.order_id }}</p>
                 <app-status-badge
-                  [label]="transactionLabel(trx.transaction_status)"
+                  [label]="transactionBadgeLabel(trx.transaction_status)"
                   [tone]="transactionTone(trx.transaction_status)"
                 />
               </div>
               <p class="mt-0.5 text-xs text-ink-600">
-                {{ periodLabel(trx.bulan, trx.tahun) }} · {{ formatDateTime(trx.transaction_time ?? trx.created_at) }}
+                {{ periodLabel(trx.bulan, trx.tahun) }} ·
+                {{ formatDateTime(trx.transaction_time ?? trx.created_at) }}
               </p>
             </div>
-            <span class="shrink-0 text-base font-semibold tabular-money text-ink-900">
-              {{ formatRupiah(trx.gross_amount) }}
-            </span>
+            <div class="flex items-center justify-between gap-3 sm:justify-end">
+              <span class="text-base font-semibold tabular-money text-ink-900">
+                {{ formatRupiah(trx.gross_amount) }}
+              </span>
+              @if (trx.transaction_status === 'PENDING') {
+                <a
+                  [routerLink]="['/siswa/pembayaran', trx.tagihan_id]"
+                  class="text-sm font-semibold text-accent-700 hover:underline"
+                >
+                  Lanjutkan
+                </a>
+              } @else if (canDownloadReceipt(trx)) {
+                <button
+                  type="button"
+                  (click)="downloadReceipt(trx)"
+                  [disabled]="receiptBusy() !== null"
+                  class="inline-flex items-center gap-1.5 text-sm font-semibold text-accent-700 hover:underline disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  @if (receiptBusy() === trx.id) {
+                    <app-icon name="LoaderCircle" [size]="14" iconClass="animate-spin" />
+                  } @else {
+                    <app-icon name="Download" [size]="14" />
+                  }
+                  Kwitansi PDF
+                </button>
+              }
+            </div>
           </li>
         }
       </ul>

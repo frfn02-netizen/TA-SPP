@@ -14,10 +14,7 @@ import { Kelas } from '../../core/kelas/kelas.model';
 import { KelasService } from '../../core/kelas/kelas.service';
 import { TahunAjaran } from '../../core/tahun-ajaran/tahun-ajaran.model';
 import { TahunAjaranService } from '../../core/tahun-ajaran/tahun-ajaran.service';
-import {
-  BulkGenerateResult,
-  BulkPreviewResult,
-} from '../../core/tagihan/tagihan.model';
+import { BulkGenerateResult, BulkPreviewResult } from '../../core/tagihan/tagihan.model';
 import { TagihanService } from '../../core/tagihan/tagihan.service';
 import { formatRupiahFrom } from '../../shared/util/format';
 import { controlErrorText } from '../../shared/util/form-errors';
@@ -27,6 +24,7 @@ import { ConfirmDialog } from '../../shared/ui/confirm-dialog/confirm-dialog';
 import { FormField } from '../../shared/ui/form-field/form-field';
 import { InlineAlert } from '../../shared/ui/inline-alert/inline-alert';
 import { PageHeader } from '../../shared/ui/page-header/page-header';
+import { Select, SelectOption } from '../../shared/ui/select/select';
 import { StatePanel } from '../../shared/ui/state-panel/state-panel';
 
 type Step = 'config' | 'preview' | 'result';
@@ -58,6 +56,7 @@ const MONTHS = [
     ConfirmDialog,
     StatePanel,
     AppIcon,
+    Select,
   ],
   templateUrl: './tagihan-massal-page.html',
 })
@@ -91,10 +90,24 @@ export class TagihanMassalPage {
   readonly kelasList = signal<Kelas[]>([]);
   readonly tahunAjaranList = signal<TahunAjaran[]>([]);
 
-  readonly months = MONTHS.map((label, index) => ({
+  readonly monthOptions: SelectOption<number>[] = MONTHS.map((label, index) => ({
     value: index + 1,
     label,
   }));
+
+  readonly tahunAjaranOptions = computed<SelectOption<number>[]>(() =>
+    this.tahunAjaranList().map((item) => ({
+      value: item.id,
+      label: `${item.nama} - ${this.semesterLabel(item)}`,
+    })),
+  );
+
+  readonly kelasOptions = computed<SelectOption<number>[]>(() =>
+    this.kelasList().map((kelas) => ({
+      value: kelas.id,
+      label: this.kelasLabel(kelas),
+    })),
+  );
 
   readonly confirmMessage = computed(() => {
     const preview = this.previewState();
@@ -111,9 +124,7 @@ export class TagihanMassalPage {
   });
 
   private readonly kelasRequiredWhenScoped: ValidatorFn = (control) => {
-    const scope = control.parent?.get('scope')?.value as
-      | TargetScope
-      | undefined;
+    const scope = control.parent?.get('scope')?.value as TargetScope | undefined;
     if (scope === 'KELAS' && Number(control.value) <= 0) {
       return { required: true };
     }
@@ -131,16 +142,10 @@ export class TagihanMassalPage {
       Validators.min(2000),
       Validators.max(2100),
     ]),
-    tahunAjaranId: this.formBuilder.control(0, [
-      Validators.required,
-      Validators.min(1),
-    ]),
+    tahunAjaranId: this.formBuilder.control(0, [Validators.required, Validators.min(1)]),
     scope: this.formBuilder.control<TargetScope>('ALL', [Validators.required]),
     kelasId: this.formBuilder.control(0, [this.kelasRequiredWhenScoped]),
-    nominal: this.formBuilder.control(0, [
-      Validators.required,
-      Validators.min(1),
-    ]),
+    nominal: this.formBuilder.control(0, [Validators.required, Validators.min(1)]),
     jatuhTempo: this.formBuilder.control('', [Validators.required]),
     keterangan: this.formBuilder.control('', [Validators.maxLength(255)]),
   });
@@ -208,8 +213,7 @@ export class TagihanMassalPage {
         next: ({ kelas, tahunAjaran }) => {
           this.kelasList.set(kelas);
           this.tahunAjaranList.set(tahunAjaran);
-          const active =
-            tahunAjaran.find((item) => Boolean(item.aktif)) ?? tahunAjaran[0];
+          const active = tahunAjaran.find((item) => Boolean(item.aktif)) ?? tahunAjaran[0];
           if (active) {
             this.form.controls.tahunAjaranId.setValue(active.id);
           }
@@ -335,9 +339,7 @@ export class TagihanMassalPage {
         error: (error: unknown) => {
           this.generatingState.set(false);
           this.confirmOpenState.set(false);
-          this.actionErrorState.set(
-            apiErrorMessage(error, 'Tagihan massal tidak dapat diproses.'),
-          );
+          this.actionErrorState.set(apiErrorMessage(error, 'Tagihan massal tidak dapat diproses.'));
         },
       });
   }

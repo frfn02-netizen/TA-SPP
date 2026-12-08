@@ -5,7 +5,7 @@
   <button
     type="button"
     (click)="openCreate()"
-    class="inline-flex h-11 items-center justify-center gap-2 rounded-control bg-navy-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-navy-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-900"
+    class="inline-flex h-11 items-center justify-center gap-2 rounded-control bg-primary px-4 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
   >
     <app-icon name="Plus" [size]="16" />
     Tambah Kelas
@@ -63,7 +63,7 @@
         (input)="onSearch($event)"
         placeholder="Cari tingkat atau jurusan"
         aria-label="Cari kelas"
-        class="h-11 w-full rounded-control border border-line-300 bg-surface pl-9 pr-3 text-sm text-ink-900 placeholder:text-ink-600/60 focus:border-navy-900"
+        class="h-11 w-full rounded-control border border-line-300 bg-surface pl-9 pr-3 text-sm text-ink-900 placeholder:text-ink-600/60 focus:border-primary"
       />
     </div>
     <p class="text-xs text-ink-600">
@@ -93,7 +93,9 @@
       />
     </div>
   } @else {
-    <div class="mt-4 hidden overflow-hidden rounded-card border border-line-200 bg-surface md:block">
+    <div
+      class="mt-4 hidden overflow-hidden rounded-card border border-line-200 bg-surface md:block"
+    >
       <table class="w-full border-collapse text-sm">
         <thead>
           <tr class="border-b border-line-200 text-left text-[13px] font-medium text-ink-600">
@@ -173,15 +175,7 @@
     }
 
     <app-form-field label="Tingkat" fieldId="kelas-tingkat" [error]="errorText(tingkat)">
-      <select
-        id="kelas-tingkat"
-        formControlName="tingkat"
-        class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm text-ink-900 focus:border-navy-900"
-      >
-        <option value="X">X</option>
-        <option value="XI">XI</option>
-        <option value="XII">XII</option>
-      </select>
+      <app-select selectId="kelas-tingkat" formControlName="tingkat" [options]="tingkatOptions" />
     </app-form-field>
 
     <app-form-field
@@ -195,7 +189,7 @@
         type="text"
         formControlName="jurusan"
         autocomplete="off"
-        class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm text-ink-900 focus:border-navy-900"
+        class="h-11 w-full rounded-control border border-line-300 bg-surface px-3 text-sm text-ink-900 focus:border-primary"
         [attr.aria-invalid]="jurusan.invalid && (jurusan.touched || jurusan.dirty)"
       />
     </app-form-field>
@@ -213,7 +207,7 @@
       type="button"
       (click)="submit()"
       [disabled]="submitting()"
-      class="inline-flex h-11 items-center justify-center rounded-control bg-navy-900 px-4 text-sm font-semibold text-white transition-colors hover:bg-navy-800 disabled:cursor-not-allowed disabled:opacity-60"
+      class="inline-flex h-11 items-center justify-center rounded-control bg-primary px-4 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
     >
       {{ submitting() ? 'Menyimpan...' : editing() ? 'Simpan Perubahan' : 'Simpan' }}
     </button>

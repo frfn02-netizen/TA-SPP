@@ -1,8 +1,5 @@
 const jwt=require("jsonwebtoken");
-
-if (!process.env.JWT_SECRET) {
-    throw new Error("JWT_SECRET wajib diatur");
-}
+const config = require("../config");
 
 const generateToken=(payload)=>{
 
@@ -10,10 +7,10 @@ const generateToken=(payload)=>{
 
         payload,
 
-        process.env.JWT_SECRET,
+        config.jwt.secret,
 
         {
-            expiresIn:"7d"
+            expiresIn:config.jwt.expiresIn
         }
 
     );
