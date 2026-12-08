@@ -8,6 +8,5 @@
 }
 
 .admin-main {
-  position: relative;
   min-height: calc(100dvh - 4rem);
 }

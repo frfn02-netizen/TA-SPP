@@ -121,7 +121,6 @@
                     (click)="downloadInvoice(item)"
                     [disabled]="invoiceBusy() !== null"
                     [attr.aria-label]="'Unduh invoice ' + periodLabel(item.bulan, item.tahun)"
-                    title="Unduh Invoice PDF"
                     class="inline-flex h-9 w-9 items-center justify-center rounded-control border border-line-300 bg-surface text-ink-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     @if (invoiceBusy() === item.id) {
@@ -205,7 +204,6 @@
               (click)="downloadInvoice(item)"
               [disabled]="invoiceBusy() !== null"
               [attr.aria-label]="'Unduh invoice ' + periodLabel(item.bulan, item.tahun)"
-              title="Unduh Invoice PDF"
               class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-line-300 bg-surface text-ink-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
             >
               @if (invoiceBusy() === item.id) {

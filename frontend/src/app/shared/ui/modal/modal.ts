@@ -17,13 +17,13 @@ export type ModalSize = 'sm' | 'md' | 'lg';
   imports: [AppIcon],
   template: `
     @if (open()) {
-      <div class="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
+      <div class="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-4">
         <div class="absolute inset-0 bg-scrim" (click)="requestClose()"></div>
 
         <div
           #panel
           tabindex="-1"
-          class="relative z-10 flex max-h-[92dvh] w-full flex-col border border-line-200 bg-surface shadow-xl outline-none"
+          class="relative z-[110] flex max-h-[92dvh] w-full flex-col border border-line-200 bg-surface shadow-xl outline-none"
           [class]="panelClass()"
           role="dialog"
           aria-modal="true"
