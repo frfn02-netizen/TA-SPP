@@ -72,7 +72,14 @@ function setup(overrides: Overrides = {}): ComponentFixture<StudentDashboardPage
       {
         provide: TagihanService,
         useValue: {
-          getList: overrides.getBills ?? (() => of([bill(1, '150000.00', 'BELUM_LUNAS'), bill(2, '200000.00', 'BELUM_LUNAS'), bill(3, '150000.00', 'LUNAS')])),
+          getList:
+            overrides.getBills ??
+            (() =>
+              of([
+                bill(1, '150000.00', 'BELUM_LUNAS'),
+                bill(2, '200000.00', 'BELUM_LUNAS'),
+                bill(3, '150000.00', 'LUNAS'),
+              ])),
           getById: overrides.getDetail ?? (() => of(detail)),
         },
       },
@@ -105,9 +112,28 @@ describe('StudentDashboardPage', () => {
     const text = textOf(fixture);
     expect(text).toContain('Halo, Budi');
     expect(text).toContain('Kelas X RPL');
-    expect(text).toContain('Tagihan Belum Lunas');
+    expect(text).toContain('NISN 1234567890');
+    expect(text).toContain('Total Tagihan Belum Lunas');
     expect(text).toContain('Rp 350.000');
+    expect(text).toContain('TA 2025/2026 · Ganjil');
+    expect(text).not.toContain('Informasi Siswa');
+  });
+
+  it('switches between the bill and transaction activity tabs', () => {
+    const fixture = setup();
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const tabs = host.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    expect(tabs.length).toBe(2);
+
+    tabs[1].click();
+    fixture.detectChanges();
+
+    const text = textOf(fixture);
     expect(text).toContain('SPP-20250910-ABCDEF');
+    expect(text).toContain('Settlement');
+    expect(text).toContain('Kwitansi PDF');
   });
 
   it('uses a neutral greeting when no student name is available', () => {
@@ -115,7 +141,9 @@ describe('StudentDashboardPage', () => {
     fixture.detectChanges();
 
     const text = textOf(fixture);
-    expect(text).toContain('Belum ada tagihan');
+    expect(text).toContain('Selamat datang');
+    expect(text).toContain('Semua tagihan lunas');
+    expect(text).toContain('Belum ada tagihan yang tercatat.');
     expect(text).not.toContain('Halo,');
   });
 

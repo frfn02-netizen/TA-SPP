@@ -1,40 +1,42 @@
 <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-  <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+  <div class="min-w-0">
     <h1 class="text-[26px] font-bold tracking-tight text-ink-900 sm:text-[30px]">
       {{ greeting() }}
     </h1>
-    @if (className()) {
-      <span
-        class="inline-flex items-center rounded-full border border-line-200 bg-accent-50 px-2.5 py-1 text-xs font-semibold text-accent-700"
-      >
-        Kelas {{ className() }}
-      </span>
+    @if (nisn() || className()) {
+      <p class="mt-1 text-xs text-ink-600">
+        @if (nisn()) {
+          NISN
+          <span class="font-medium tabular-money text-ink-700">{{ nisn() }}</span>
+        }
+        @if (nisn() && className()) {
+          <span class="mx-1.5" aria-hidden="true">&middot;</span>
+        }
+        @if (className()) {
+          Kelas
+          <span class="font-medium text-ink-700">{{ className() }}</span>
+        }
+      </p>
     }
   </div>
-  <a
-    routerLink="/siswa/tagihan"
-    class="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-control border border-line-300 bg-surface px-4 text-sm font-medium text-ink-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
-  >
-    <app-icon name="ReceiptText" [size]="16" />
-    Lihat Semua Tagihan
-  </a>
+  @if (academicPeriod(); as period) {
+    <span
+      class="inline-flex w-fit shrink-0 items-center gap-2 self-start rounded-full border border-line-200 bg-accent-50 px-3 py-1.5 text-xs font-semibold text-accent-700 sm:self-auto"
+    >
+      <app-icon name="CalendarRange" [size]="14" />
+      {{ period }}
+    </span>
+  }
 </header>
 
 @if (loading()) {
-  <div class="mt-6" aria-hidden="true">
-    <div class="rounded-card border border-line-200 bg-surface p-5">
-      <div class="h-3 w-32 animate-pulse rounded bg-slate-50"></div>
-      <div class="mt-4 h-8 w-40 animate-pulse rounded bg-slate-50"></div>
-      <div class="mt-3 h-3 w-24 animate-pulse rounded bg-slate-50"></div>
-    </div>
-    <div class="mt-6 rounded-card border border-line-200 bg-surface p-5">
-      <div class="h-4 w-40 animate-pulse rounded bg-slate-50"></div>
-      <div class="mt-4 h-12 w-full animate-pulse rounded-control bg-slate-50"></div>
-    </div>
+  <div class="mt-5" aria-hidden="true">
+    <div class="h-[220px] animate-pulse rounded-xl bg-slate-50"></div>
+    <div class="mt-5 h-[260px] animate-pulse rounded-xl border border-line-200 bg-surface"></div>
     <p class="sr-only" role="status">Memuat data portal siswa.</p>
   </div>
 } @else if (error()) {
-  <div class="mt-6">
+  <div class="mt-5">
     <app-state-panel
       icon="TriangleAlert"
       title="Data tidak dapat dimuat"
@@ -44,17 +46,9 @@
       (action)="load()"
     />
   </div>
-} @else if (!hasAnyData()) {
-  <div class="mt-6">
-    <app-state-panel
-      icon="Inbox"
-      title="Belum ada tagihan"
-      message="Saat ini belum ada tagihan atau pembayaran yang tercatat untuk akun Anda. Tagihan akan muncul di sini setelah dibuat oleh administrator."
-    />
-  </div>
 } @else {
   @if (notice(); as noticeMessage) {
-    <div class="mt-6">
+    <div class="mt-5">
       <app-inline-alert
         [tone]="noticeMessage.tone"
         [message]="noticeMessage.message"
@@ -64,163 +58,297 @@
     </div>
   }
 
-  <section
-    class="mt-6 rounded-card border border-line-200 bg-surface p-5"
-    aria-label="Ringkasan tagihan"
-  >
-    <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-      <div class="min-w-0">
-        <p class="text-[13px] font-medium text-ink-600">Total Tagihan Belum Lunas</p>
-        <p class="mt-1 text-3xl font-bold tabular-money text-ink-900">
-          {{ formatRupiah(unpaidTotal()) }}
-        </p>
-        <p class="mt-1 text-xs text-ink-600">{{ unpaid().length }} tagihan perlu dibayar</p>
-      </div>
-      <div class="flex items-center gap-5 sm:gap-6">
-        <div class="min-w-0 sm:text-right">
-          <p class="text-lg font-semibold tabular-money text-ink-900">{{ paidCount() }}</p>
-          <p class="text-xs text-ink-600">Tagihan Lunas</p>
-        </div>
-        <div class="h-10 w-px bg-line-200" aria-hidden="true"></div>
-        <div class="min-w-0 sm:text-right">
-          <p class="text-lg font-semibold tabular-money text-ink-900">{{ transaksi().length }}</p>
-          <p class="text-xs text-ink-600">Riwayat Transaksi</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="mt-6 rounded-card border border-line-200 bg-surface">
-    <div
-      class="flex flex-wrap items-baseline justify-between gap-2 border-b border-line-200 px-5 py-4"
+  <section class="mt-5" aria-label="Ringkasan tagihan siswa">
+    <article
+      class="rounded-xl border border-violet-500/25 bg-violet-500/[0.04] p-6 dark:bg-violet-500/[0.06]"
     >
-      <h2 class="text-base font-semibold text-ink-900">Tagihan Belum Lunas</h2>
-      <a routerLink="/siswa/tagihan" class="text-sm font-medium text-accent-700 hover:underline">
-        Lihat semua
-      </a>
-    </div>
-
-    @if (upcomingUnpaid().length === 0) {
-      <p class="px-5 py-6 text-sm text-ink-600">
-        Tidak ada tagihan yang belum lunas. Semua tagihan Anda sudah dibayar.
-      </p>
-    } @else {
-      <ul>
-        @for (item of upcomingUnpaid(); track item.id) {
-          <li
-            class="flex flex-col gap-3 border-b border-line-200 px-5 py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between"
+      <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div class="min-w-0">
+          <p class="text-sm font-medium text-ink-700">Total Tagihan Belum Lunas</p>
+          <p
+            class="mt-2 text-[36px] font-bold leading-none tracking-tight tabular-money text-ink-900 sm:text-[42px]"
           >
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <p class="font-medium text-ink-900">{{ periodLabel(item.bulan, item.tahun) }}</p>
-                <app-status-badge label="Belum Lunas" tone="outstanding" />
-              </div>
-              <p class="mt-0.5 text-xs text-ink-600">
-                @if (item.tahun_ajaran) {
-                  {{ item.tahun_ajaran }}
-                  @if (semesterName(item.semester); as semester) {
-                    · {{ semester }}
-                  }
-                } @else {
-                  Tagihan SPP
-                }
-                @if (item.jatuh_tempo) {
-                  · Jatuh tempo {{ formatDate(item.jatuh_tempo) }}
-                }
-              </p>
-            </div>
-            <div class="flex items-center justify-between gap-2 sm:justify-end sm:gap-3">
-              <span class="text-base font-semibold tabular-money text-ink-900">
-                {{ formatRupiah(item.nominal) }}
+            {{ formatRupiah(unpaidTotal()) }}
+          </p>
+          <div class="mt-3">
+            @if (unpaid().length > 0) {
+              <span
+                class="inline-flex items-center gap-1.5 rounded-[6px] bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-700/15"
+              >
+                <span class="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
+                {{ unpaid().length }} tagihan perlu dibayar
               </span>
+            } @else {
+              <span
+                class="inline-flex items-center gap-1.5 rounded-[6px] bg-green-50 px-2 py-1 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-700/15"
+              >
+                <app-icon name="CircleCheck" [size]="14" />
+                Semua tagihan lunas
+              </span>
+            }
+          </div>
+        </div>
+
+        <div class="flex shrink-0 divide-x divide-line-200">
+          <div class="pr-5 sm:pr-6">
+            <p class="text-2xl font-semibold tabular-money text-ink-900">{{ paidCount() }}</p>
+            <p class="mt-1 text-xs text-ink-600">Tagihan Lunas</p>
+          </div>
+          <div class="pl-5 sm:pl-6">
+            <p class="text-2xl font-semibold tabular-money text-ink-900">
+              {{ transaksi().length }}
+            </p>
+            <p class="mt-1 text-xs text-ink-600">Riwayat Transaksi</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-5 border-t border-line-200/60 pt-4">
+        @if (nextUnpaid(); as bill) {
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p class="min-w-0 text-sm text-ink-700">
+              <span class="font-semibold text-ink-900">{{
+                periodLabel(bill.bulan, bill.tahun)
+              }}</span>
+              <span class="mx-1.5 text-ink-600" aria-hidden="true">&middot;</span>
+              <span>Jatuh tempo {{ formatDate(bill.jatuh_tempo) }}</span>
+            </p>
+            <div class="flex shrink-0 items-center gap-2">
               <button
                 type="button"
-                (click)="downloadInvoice(item)"
+                (click)="downloadInvoice(bill)"
                 [disabled]="invoiceBusy() !== null"
-                [attr.aria-label]="'Unduh invoice ' + periodLabel(item.bulan, item.tahun)"
-                class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-line-300 bg-surface text-ink-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
+                [attr.aria-busy]="invoiceBusy() === bill.id"
+                [attr.aria-label]="'Unduh invoice ' + periodLabel(bill.bulan, bill.tahun)"
+                class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-line-300 bg-surface text-ink-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 lg:h-10 lg:w-10"
               >
-                @if (invoiceBusy() === item.id) {
+                @if (invoiceBusy() === bill.id) {
                   <app-icon name="LoaderCircle" [size]="16" iconClass="animate-spin" />
                 } @else {
                   <app-icon name="Download" [size]="16" />
                 }
               </button>
               <a
-                [routerLink]="['/siswa/pembayaran', item.id]"
-                class="inline-flex h-9 items-center justify-center gap-1.5 rounded-control bg-primary px-3 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
+                [routerLink]="['/siswa/pembayaran', bill.id]"
+                class="inline-flex h-11 items-center justify-center gap-2 rounded-control bg-primary px-4 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 lg:h-10"
               >
-                <app-icon name="CreditCard" [size]="15" />
-                {{ isPending(item.id) ? 'Lanjutkan QRIS' : 'Bayar' }}
+                <app-icon name="CreditCard" [size]="16" />
+                {{ isPending(bill.id) ? 'Lanjutkan QRIS' : 'Bayar QRIS' }}
               </a>
             </div>
-          </li>
+          </div>
+        } @else {
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="inline-flex items-center gap-2 text-sm text-ink-600">
+              <app-icon name="CircleCheck" [size]="16" iconClass="text-green-700" />
+              Tidak ada tagihan yang perlu dibayar saat ini.
+            </p>
+            <a
+              routerLink="/siswa/riwayat"
+              class="text-sm font-semibold text-accent-700 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
+            >
+              Lihat riwayat
+            </a>
+          </div>
         }
-      </ul>
-    }
+      </div>
+    </article>
   </section>
 
-  <section class="mt-6 rounded-card border border-line-200 bg-surface">
+  <section
+    class="mt-5 overflow-hidden rounded-xl border border-line-200 bg-surface"
+    aria-label="Tagihan dan riwayat transaksi"
+  >
     <div
-      class="flex flex-wrap items-baseline justify-between gap-2 border-b border-line-200 px-5 py-4"
+      class="flex flex-col gap-1 border-b border-line-200 px-4 sm:flex-row sm:items-center sm:gap-4 sm:px-6"
     >
-      <h2 class="text-base font-semibold text-ink-900">Transaksi Terbaru</h2>
-      <a routerLink="/siswa/riwayat" class="text-sm font-medium text-accent-700 hover:underline">
-        Lihat riwayat
+      <div
+        class="order-2 grid grid-cols-2 gap-1 sm:order-1 sm:flex sm:min-w-0 sm:flex-1 sm:gap-1"
+        role="tablist"
+        aria-label="Aktivitas pembayaran"
+      >
+        <button
+          id="activity-tab-tagihan"
+          type="button"
+          role="tab"
+          aria-controls="activity-panel-tagihan"
+          [attr.aria-selected]="activeTab() === 'tagihan'"
+          (click)="setActiveTab('tagihan')"
+          class="-mb-px inline-flex min-h-11 items-center justify-center border-b-2 px-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 sm:justify-start sm:px-1 sm:text-sm"
+          [class]="
+            activeTab() === 'tagihan'
+              ? 'border-primary text-ink-900'
+              : 'border-transparent text-ink-600 hover:text-ink-900'
+          "
+        >
+          Tagihan Belum Lunas ({{ unpaid().length }})
+        </button>
+        <button
+          id="activity-tab-transaksi"
+          type="button"
+          role="tab"
+          aria-controls="activity-panel-transaksi"
+          [attr.aria-selected]="activeTab() === 'transaksi'"
+          (click)="setActiveTab('transaksi')"
+          class="-mb-px inline-flex min-h-11 items-center justify-center border-b-2 px-2 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 sm:ml-4 sm:justify-start sm:px-1 sm:text-sm"
+          [class]="
+            activeTab() === 'transaksi'
+              ? 'border-primary text-ink-900'
+              : 'border-transparent text-ink-600 hover:text-ink-900'
+          "
+        >
+          Riwayat Transaksi ({{ transaksi().length }})
+        </button>
+      </div>
+
+      <a
+        [routerLink]="activityLink()"
+        class="order-1 ml-auto inline-flex min-h-9 shrink-0 items-center text-xs font-semibold text-accent-700 transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 sm:order-2 sm:ml-0"
+      >
+        {{ activityLinkLabel() }}
       </a>
     </div>
 
-    @if (recentTransactions().length === 0) {
-      <p class="px-5 py-6 text-sm text-ink-600">Belum ada transaksi pembayaran yang tercatat.</p>
-    } @else {
-      <ul>
-        @for (trx of recentTransactions(); track trx.id) {
-          <li
-            class="flex flex-col gap-2 border-b border-line-200 px-5 py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between"
-          >
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <p class="font-mono text-[13px] font-medium text-ink-900">{{ trx.order_id }}</p>
-                <app-status-badge
-                  [label]="transactionBadgeLabel(trx.transaction_status)"
-                  [tone]="transactionTone(trx.transaction_status)"
-                />
-              </div>
-              <p class="mt-0.5 text-xs text-ink-600">
-                {{ periodLabel(trx.bulan, trx.tahun) }} ·
-                {{ formatDateTime(trx.transaction_time ?? trx.created_at) }}
-              </p>
-            </div>
-            <div class="flex items-center justify-between gap-3 sm:justify-end">
-              <span class="text-base font-semibold tabular-money text-ink-900">
-                {{ formatRupiah(trx.gross_amount) }}
-              </span>
-              @if (trx.transaction_status === 'PENDING') {
-                <a
-                  [routerLink]="['/siswa/pembayaran', trx.tagihan_id]"
-                  class="text-sm font-semibold text-accent-700 hover:underline"
+    @if (activeTab() === 'tagihan') {
+      <div id="activity-panel-tagihan" role="tabpanel" aria-labelledby="activity-tab-tagihan">
+        @if (sortedUnpaid().length === 0) {
+          <p class="flex items-center gap-2 px-5 py-4 text-sm text-ink-600 sm:px-6">
+            <app-icon name="CircleCheck" [size]="16" iconClass="text-green-700" />
+            @if (paidCount() > 0) {
+              Semua tagihan sudah lunas.
+            } @else {
+              Belum ada tagihan yang tercatat.
+            }
+          </p>
+        } @else {
+          <ul>
+            @for (item of sortedUnpaid(); track item.id) {
+              <li class="border-b border-line-200 last:border-0">
+                <div
+                  class="grid gap-4 px-5 py-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-center lg:gap-6"
                 >
-                  Lanjutkan
-                </a>
-              } @else if (canDownloadReceipt(trx)) {
-                <button
-                  type="button"
-                  (click)="downloadReceipt(trx)"
-                  [disabled]="receiptBusy() !== null"
-                  class="inline-flex items-center gap-1.5 text-sm font-semibold text-accent-700 hover:underline disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  @if (receiptBusy() === trx.id) {
-                    <app-icon name="LoaderCircle" [size]="14" iconClass="animate-spin" />
-                  } @else {
-                    <app-icon name="Download" [size]="14" />
-                  }
-                  Kwitansi PDF
-                </button>
-              }
-            </div>
-          </li>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <p class="text-sm font-semibold text-ink-900">
+                        {{ periodLabel(item.bulan, item.tahun) }}
+                      </p>
+                      <app-status-badge label="Belum Lunas" tone="outstanding" />
+                    </div>
+                    <p class="mt-1 text-xs leading-relaxed text-ink-600">
+                      @if (item.tahun_ajaran) {
+                        {{ item.tahun_ajaran }}
+                        @if (semesterName(item.semester); as semester) {
+                          &middot; {{ semester }}
+                        }
+                      } @else {
+                        Tagihan SPP
+                      }
+                      @if (item.jatuh_tempo) {
+                        &middot; Jatuh tempo {{ formatDate(item.jatuh_tempo) }}
+                      }
+                    </p>
+                  </div>
+
+                  <p class="text-base font-semibold tabular-money text-ink-900 lg:text-right">
+                    {{ formatRupiah(item.nominal) }}
+                  </p>
+
+                  <div class="flex flex-wrap items-center gap-2 lg:justify-end">
+                    <button
+                      type="button"
+                      (click)="downloadInvoice(item)"
+                      [disabled]="invoiceBusy() !== null"
+                      [attr.aria-busy]="invoiceBusy() === item.id"
+                      [attr.aria-label]="'Unduh invoice PDF ' + periodLabel(item.bulan, item.tahun)"
+                      class="inline-flex h-11 items-center justify-center gap-1.5 rounded-control border border-line-300 bg-surface px-3 text-xs font-medium text-ink-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 lg:h-10"
+                    >
+                      @if (invoiceBusy() === item.id) {
+                        <app-icon name="LoaderCircle" [size]="14" iconClass="animate-spin" />
+                      } @else {
+                        <app-icon name="Download" [size]="14" />
+                      }
+                      Unduh Invoice PDF
+                    </button>
+                    <a
+                      [routerLink]="['/siswa/pembayaran', item.id]"
+                      class="inline-flex h-11 items-center justify-center gap-1.5 rounded-control bg-primary px-3 text-xs font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 lg:h-10"
+                    >
+                      <app-icon name="CreditCard" [size]="14" />
+                      {{ isPending(item.id) ? 'Lanjutkan QRIS' : 'Bayar' }}
+                    </a>
+                  </div>
+                </div>
+              </li>
+            }
+          </ul>
         }
-      </ul>
+      </div>
+    } @else {
+      <div id="activity-panel-transaksi" role="tabpanel" aria-labelledby="activity-tab-transaksi">
+        @if (sortedTransactions().length === 0) {
+          <p class="flex items-center gap-2 px-5 py-4 text-sm text-ink-600 sm:px-6">
+            <app-icon name="History" [size]="16" />
+            Belum ada transaksi pembayaran.
+          </p>
+        } @else {
+          <ul>
+            @for (trx of sortedTransactions(); track trx.id) {
+              <li class="border-b border-line-200 last:border-0">
+                <div
+                  class="grid gap-4 px-5 py-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_auto_auto] lg:items-center lg:gap-6"
+                >
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <p class="truncate font-mono text-[13px] font-medium text-ink-900">
+                        {{ trx.order_id }}
+                      </p>
+                      <app-status-badge
+                        [label]="transactionBadgeLabel(trx.transaction_status)"
+                        [tone]="transactionTone(trx.transaction_status)"
+                      />
+                    </div>
+                    <p class="mt-1 text-xs text-ink-600">
+                      {{ periodLabel(trx.bulan, trx.tahun) }} &middot;
+                      {{ formatDateTime(trx.transaction_time ?? trx.created_at) }}
+                    </p>
+                  </div>
+
+                  <p class="text-base font-semibold tabular-money text-ink-900 lg:text-right">
+                    {{ formatRupiah(trx.gross_amount) }}
+                  </p>
+
+                  <div class="flex items-center lg:justify-end">
+                    @if (trx.transaction_status === 'PENDING') {
+                      <a
+                        [routerLink]="['/siswa/pembayaran', trx.tagihan_id]"
+                        class="inline-flex h-11 items-center justify-center rounded-control border border-line-300 bg-surface px-3 text-xs font-semibold text-accent-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 lg:h-10"
+                      >
+                        Lanjutkan
+                      </a>
+                    } @else if (canDownloadReceipt(trx)) {
+                      <button
+                        type="button"
+                        (click)="downloadReceipt(trx)"
+                        [disabled]="receiptBusy() !== null"
+                        [attr.aria-busy]="receiptBusy() === trx.id"
+                        [attr.aria-label]="'Unduh kwitansi PDF untuk ' + trx.order_id"
+                        class="inline-flex h-11 items-center justify-center gap-1.5 rounded-control border border-line-300 bg-surface px-3 text-xs font-medium text-ink-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 lg:h-10"
+                      >
+                        @if (receiptBusy() === trx.id) {
+                          <app-icon name="LoaderCircle" [size]="14" iconClass="animate-spin" />
+                        } @else {
+                          <app-icon name="Download" [size]="14" />
+                        }
+                        Kwitansi PDF
+                      </button>
+                    }
+                  </div>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      </div>
     }
   </section>
 }

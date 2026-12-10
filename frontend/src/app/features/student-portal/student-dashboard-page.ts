@@ -19,6 +19,7 @@ import { StatusBadge } from '../../shared/ui/status-badge/status-badge';
 
 interface StudentProfile {
   nama: string | null;
+  nisn: string | null;
   tingkat: string | null;
   jurusan: string | null;
 }
@@ -27,6 +28,8 @@ interface DashboardNotice {
   tone: 'success' | 'error';
   message: string;
 }
+
+type ActivityTab = 'tagihan' | 'transaksi';
 
 @Component({
   selector: 'app-student-dashboard-page',
@@ -66,21 +69,24 @@ export class StudentDashboardPage {
   readonly unpaidTotal = computed(() =>
     this.unpaid().reduce((sum, item) => sum + Number(item.nominal ?? 0), 0),
   );
-  readonly upcomingUnpaid = computed(() =>
-    [...this.unpaid()].sort((a, b) => this.dueTime(a) - this.dueTime(b)).slice(0, 3),
+  readonly sortedUnpaid = computed(() =>
+    [...this.unpaid()].sort((a, b) => this.dueTime(a) - this.dueTime(b)),
   );
-  readonly recentTransactions = computed(() =>
-    [...this.transaksiState()]
-      .sort(
-        (a, b) =>
-          this.timeOf(b.transaction_time ?? b.created_at) -
-          this.timeOf(a.transaction_time ?? a.created_at),
-      )
-      .slice(0, 3),
+  readonly nextUnpaid = computed(() => this.sortedUnpaid()[0] ?? null);
+  readonly sortedTransactions = computed(() =>
+    [...this.transaksiState()].sort(
+      (a, b) =>
+        this.timeOf(b.transaction_time ?? b.created_at) -
+        this.timeOf(a.transaction_time ?? a.created_at),
+    ),
   );
-  readonly hasBills = computed(() => this.tagihanState().length > 0);
-  readonly hasAnyData = computed(
-    () => this.tagihanState().length > 0 || this.transaksiState().length > 0,
+
+  readonly activeTab = signal<ActivityTab>('tagihan');
+  readonly activityLink = computed(() =>
+    this.activeTab() === 'tagihan' ? '/siswa/tagihan' : '/siswa/riwayat',
+  );
+  readonly activityLinkLabel = computed(() =>
+    this.activeTab() === 'tagihan' ? 'Lihat semua tagihan' : 'Lihat semua riwayat',
   );
 
   /** Tagihan yang sedang menunggu pembayaran, agar CTA berubah jadi "Lanjutkan QRIS". */
@@ -94,6 +100,7 @@ export class StudentDashboardPage {
   );
 
   readonly name = computed(() => this.profileState()?.nama ?? null);
+  readonly nisn = computed(() => this.profileState()?.nisn ?? null);
   readonly greeting = computed(() => (this.name() ? `Halo, ${this.name()}` : 'Selamat datang'));
   readonly className = computed(() => {
     const profile = this.profileState();
@@ -101,6 +108,20 @@ export class StudentDashboardPage {
       return null;
     }
     return `${profile.tingkat} ${profile.jurusan}`;
+  });
+  readonly academicPeriod = computed(() => {
+    const latest = [...this.tagihanState()]
+      .filter((item) => item.tahun_ajaran)
+      .sort((a, b) => b.tahun - a.tahun || b.bulan - a.bulan)[0];
+
+    if (!latest?.tahun_ajaran) {
+      return null;
+    }
+
+    const semester =
+      latest.semester === 'GANJIL' ? 'Ganjil' : latest.semester === 'GENAP' ? 'Genap' : null;
+
+    return semester ? `TA ${latest.tahun_ajaran} · ${semester}` : `TA ${latest.tahun_ajaran}`;
   });
 
   protected readonly formatRupiah = formatRupiahFrom;
@@ -127,7 +148,7 @@ export class StudentDashboardPage {
           this.tagihanState.set(tagihan);
           this.transaksiState.set(transaksi);
           this.loadingState.set(false);
-          this.loadProfile(tagihan);
+          this.loadProfile(tagihan, transaksi);
         },
         error: (error: unknown) => {
           this.tagihanState.set([]);
@@ -140,6 +161,10 @@ export class StudentDashboardPage {
 
   isPending(billId: number): boolean {
     return this.pendingBillIds().has(billId);
+  }
+
+  setActiveTab(tab: ActivityTab): void {
+    this.activeTab.set(tab);
   }
 
   /** Label status transaksi versi ringkas untuk daftar portal siswa. */
@@ -236,12 +261,29 @@ export class StudentDashboardPage {
     return null;
   }
 
-  private loadProfile(tagihan: Tagihan[]): void {
+  private loadProfile(tagihan: Tagihan[], transaksi: Transaksi[]): void {
     const first = tagihan[0];
     if (!first) {
-      this.profileState.set(null);
+      const firstTransaction = transaksi[0];
+      this.profileState.set(
+        firstTransaction
+          ? {
+              nama: firstTransaction.nama ?? null,
+              nisn: firstTransaction.nisn ?? null,
+              tingkat: null,
+              jurusan: null,
+            }
+          : null,
+      );
       return;
     }
+
+    this.profileState.set({
+      nama: first.nama ?? null,
+      nisn: first.nisn ?? null,
+      tingkat: first.tingkat ?? null,
+      jurusan: first.jurusan ?? null,
+    });
 
     this.tagihanService
       .getById(first.id)
@@ -250,10 +292,13 @@ export class StudentDashboardPage {
         next: (detail) =>
           this.profileState.set({
             nama: detail.nama ?? null,
+            nisn: detail.nisn ?? null,
             tingkat: detail.tingkat ?? null,
             jurusan: detail.jurusan ?? null,
           }),
-        error: () => this.profileState.set(null),
+        error: () => {
+          // Keep the list-level identity if the detail request fails.
+        },
       });
   }
 
