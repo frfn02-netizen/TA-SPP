@@ -1,26 +1,37 @@
-<div class="space-y-6">
+<div class="space-y-5">
   @if (loading()) {
-    <section aria-hidden="true" class="space-y-6">
-      <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div class="h-9 w-64 animate-pulse rounded-control bg-slate-50"></div>
+    <div class="space-y-5" aria-hidden="true">
+      <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="h-8 w-40 animate-pulse rounded-control bg-slate-50"></div>
+          <div class="h-6 w-40 animate-pulse rounded-full bg-slate-50"></div>
+        </div>
         <div class="flex flex-col gap-2 sm:flex-row">
           <div class="h-11 w-full animate-pulse rounded-control bg-slate-50 sm:w-44"></div>
           <div class="h-11 w-full animate-pulse rounded-control bg-slate-50 sm:w-36"></div>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div class="h-[280px] animate-pulse rounded-card bg-slate-50 lg:col-span-7"></div>
-        <div class="flex flex-col gap-4 lg:col-span-5">
-          <div class="h-[132px] animate-pulse rounded-card border border-line-200 bg-surface"></div>
-          <div class="h-[132px] animate-pulse rounded-card border border-line-200 bg-surface"></div>
-        </div>
+      <div
+        class="grid grid-cols-1 overflow-hidden rounded-xl border border-line-200 bg-surface sm:grid-cols-2 lg:grid-cols-4"
+      >
+        <div class="h-28 animate-pulse bg-slate-50"></div>
+        <div class="h-28 animate-pulse bg-slate-50"></div>
+        <div class="h-28 animate-pulse bg-slate-50"></div>
+        <div class="h-28 animate-pulse bg-slate-50"></div>
       </div>
 
-      <div class="h-[380px] animate-pulse rounded-card border border-line-200 bg-surface"></div>
+      <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+        <div
+          class="h-[420px] animate-pulse rounded-xl border border-line-200 bg-surface lg:col-span-7"
+        ></div>
+        <div
+          class="h-[420px] animate-pulse rounded-xl border border-line-200 bg-surface lg:col-span-5"
+        ></div>
+      </div>
 
       <p class="sr-only" role="status">Memuat data dashboard.</p>
-    </section>
+    </div>
   } @else if (error()) {
     <app-state-panel
       icon="TriangleAlert"
@@ -30,21 +41,17 @@
       actionIcon="RefreshCw"
       (action)="load()"
     />
-  } @else if (stats(); as s) {
-    <header class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+  } @else {
+    <header class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
         <h1 class="text-[26px] font-bold leading-tight tracking-tight text-ink-900 sm:text-[30px]">
           Dashboard
         </h1>
         <span
           class="inline-flex items-center gap-1.5 rounded-full border border-primary/15 bg-accent-50 px-3 py-1 text-xs font-medium text-accent-600"
-          aria-label="Tahun ajaran"
+          aria-label="Tahun ajaran aktif"
         >
-          <span
-            class="h-1.5 w-1.5 shrink-0 rounded-full"
-            [class]="isAcademicYearActive() ? 'bg-green-700' : 'bg-ink-600/40'"
-            aria-hidden="true"
-          ></span>
+          <app-icon name="CalendarRange" [size]="14" />
           {{ academicYearLabel() }}
         </span>
       </div>
@@ -69,7 +76,7 @@
 
     @if (failures().length > 0) {
       <div
-        class="flex flex-col gap-3 rounded-card border border-amber-700/25 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        class="flex flex-col gap-3 rounded-xl border border-amber-700/25 bg-amber-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
         role="status"
       >
         <p class="flex items-start gap-2 text-sm text-amber-800">
@@ -87,725 +94,373 @@
       </div>
     }
 
-    <section class="grid grid-cols-1 gap-5 lg:grid-cols-12" aria-label="Ringkasan keuangan">
-      <article
-        class="flex flex-col justify-between rounded-card border border-violet-500/25 bg-violet-500/[0.04] p-6 dark:bg-violet-500/[0.06] lg:col-span-7 lg:p-7"
-      >
-        <div>
-          <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-700">
-            Realisasi Penerimaan SPP
-          </p>
-
-          <p class="mt-4 text-sm font-medium text-ink-700">Total Pemasukan Lunas</p>
-          <p
-            class="mt-1 text-[36px] font-bold leading-none tracking-tight tabular-money text-ink-900 sm:text-[42px]"
-          >
-            {{ formatRupiah(s.totalPendapatan) }}
-          </p>
-
-          <p class="mt-3 text-sm text-ink-700">
-            @if (totalBillValue() === null) {
-              Rincian nilai tagihan tidak tersedia
-            } @else if ((totalBillValue() ?? 0) === 0) {
-              Belum ada tagihan terdaftar
-            } @else {
-              dari
-              <span class="font-semibold tabular-money text-ink-900">{{
-                formatRupiah(totalBillValue() ?? 0)
-              }}</span>
-              total tagihan
-              @if (collectionPercentLabel(); as percentLabel) {
-                <span class="mx-1" aria-hidden="true">&middot;</span>
-                <span class="font-medium text-ink-700">{{ percentLabel }}</span>
-              }
-            }
-          </p>
-
-          @if (paymentBreakdown(); as breakdown) {
-            @if (breakdown.total > 0) {
-              <div
-                id="collection-bar"
-                class="mt-5 flex h-2.5 w-full overflow-hidden rounded-full bg-line-200"
-                role="img"
-                [attr.aria-label]="paymentBreakdownLabel()"
-              >
-                @if (paidShare() > 0) {
-                  <span class="h-full bg-green-600" [style.width.%]="paidShare()"></span>
-                }
-                @if (breakdown.pendingAvailable && pendingShare() > 0) {
-                  <span class="h-full bg-amber-500" [style.width.%]="pendingShare()"></span>
-                }
-              </div>
-            }
-          }
-        </div>
-
-        <div class="mt-6 border-t border-line-200/70 pt-4">
-          @if (paymentBreakdown(); as breakdown) {
-            @if (breakdown.total > 0) {
-              <ul class="flex flex-wrap gap-x-6 gap-y-2 text-xs">
-                <li class="flex items-center gap-2">
-                  <span class="h-2 w-2 rounded-full bg-green-600" aria-hidden="true"></span>
-                  <span class="text-ink-700">Tagihan lunas</span>
-                  <span class="font-semibold tabular-money text-ink-900">{{
-                    formatRupiah(breakdown.paid)
-                  }}</span>
-                  <span class="text-ink-700">({{ formatNumber(breakdown.paidCount) }})</span>
-                </li>
-                @if (breakdown.pendingAvailable) {
-                  <li class="flex items-center gap-2">
-                    <span class="h-2 w-2 rounded-full bg-amber-500" aria-hidden="true"></span>
-                    <span class="text-ink-700">Menunggu QRIS</span>
-                    <span class="font-semibold tabular-money text-ink-900">{{
-                      formatRupiah(breakdown.pending)
-                    }}</span>
-                    <span class="text-ink-700">({{ formatNumber(breakdown.pendingCount) }})</span>
-                  </li>
-                } @else {
-                  <li class="text-ink-700">Data transaksi tidak tersedia</li>
-                }
-                <li class="flex items-center gap-2">
-                  <span class="h-2 w-2 rounded-full bg-line-300" aria-hidden="true"></span>
-                  <span class="text-ink-700">Belum dibayar</span>
-                  <span class="font-semibold tabular-money text-ink-900">{{
-                    formatRupiah(breakdown.remaining)
-                  }}</span>
-                  <span class="text-ink-700">({{ formatNumber(breakdown.remainingCount) }})</span>
-                </li>
-              </ul>
-            } @else {
-              <p class="text-xs text-ink-700">Belum ada tagihan terdaftar.</p>
-            }
-          } @else {
-            <p class="text-xs text-ink-700">
-              Rincian tagihan belum dapat dimuat. Total pemasukan tetap ditampilkan.
-            </p>
-          }
-        </div>
-      </article>
-
-      <div class="flex flex-col gap-4 lg:col-span-5">
-        <article class="flex flex-1 flex-col rounded-card border border-line-200 bg-surface p-5">
-          <div class="min-w-0">
-            <p class="text-sm font-semibold text-ink-700">Piutang Belum Lunas</p>
-            <p
-              class="mt-2 whitespace-nowrap text-[28px] font-semibold leading-none tracking-tight tabular-money text-ink-900"
-            >
-              @if (outstandingAmount() !== null) {
-                {{ formatRupiah(outstandingAmount() ?? 0) }}
-              } @else {
-                <span class="text-base font-medium text-ink-600">Tidak tersedia</span>
-              }
-            </p>
-          </div>
-
-          <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <p class="text-sm text-ink-600">
-              @if (billsUnavailable()) {
-                Jumlah tagihan dari ringkasan: {{ formatNumber(outstandingBillCount()) }}
-              } @else {
-                {{ formatNumber(outstandingBillCount()) }} tagihan belum lunas
-              }
-            </p>
-            @if (!billsUnavailable() && overdueCount() > 0) {
-              <span
-                class="inline-flex shrink-0 items-center gap-1.5 rounded-[6px] bg-red-50 px-2 py-1 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-700/15"
-              >
-                <span class="h-1.5 w-1.5 rounded-full bg-red-700" aria-hidden="true"></span>
-                {{ formatNumber(overdueCount()) }} terlambat
-              </span>
-            }
-          </div>
-
-          <div
-            class="mt-auto flex items-center justify-between gap-3 border-t border-line-200 pt-3"
-          >
-            <a
-              routerLink="/admin/tagihan"
-              class="inline-flex min-h-9 items-center text-xs font-semibold text-accent-600 transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
-            >
-              Kelola tagihan
-            </a>
-            @if (!billsUnavailable()) {
-              <span class="text-right text-xs text-ink-600">
-                {{ formatNumber(unpaidBills().length - overdueCount()) }} dalam tenggat
-              </span>
-            }
-          </div>
-        </article>
-
-        <article class="flex flex-1 flex-col rounded-card border border-line-200 bg-surface p-5">
-          <p class="text-sm font-semibold text-ink-700">Prioritas Penagihan Kelas</p>
-
-          @if (billsUnavailable()) {
-            <p class="mt-3 text-sm text-ink-600">Data tagihan tidak tersedia saat ini.</p>
-          } @else if (priorityClass(); as priority) {
-            <p class="mt-2 text-lg font-semibold text-ink-900">{{ priority.label }}</p>
-            <p class="mt-0.5 text-sm text-ink-600">
-              {{ formatNumber(priority.unpaidCount) }} tagihan belum lunas
-            </p>
-            <div class="mt-auto flex items-end justify-between gap-3 border-t border-line-200 pt-3">
-              <p class="text-sm font-semibold tabular-money text-ink-900">
-                {{ formatRupiah(priority.unpaidAmount) }}
-              </p>
-              <a
-                routerLink="/admin/tagihan"
-                class="inline-flex min-h-9 items-center text-xs font-semibold text-accent-600 transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
-              >
-                Buka tagihan
-              </a>
-            </div>
-          } @else {
-            <p class="mt-3 text-sm font-semibold text-ink-900">Tidak ada tunggakan</p>
-            <p class="mt-1 text-sm text-ink-600">Semua tagihan pada data saat ini sudah lunas.</p>
-          }
-        </article>
-      </div>
-    </section>
+    @if (notice(); as message) {
+      <app-inline-alert
+        [tone]="message.tone"
+        [message]="message.message"
+        [dismissible]="true"
+        (dismissed)="dismissNotice()"
+      />
+    }
 
     <section
-      class="overflow-hidden rounded-card border border-line-200 bg-surface"
-      aria-label="Status tagihan, transaksi QRIS, dan rekap kelas"
+      class="grid grid-cols-1 divide-y divide-line-200 overflow-hidden rounded-xl border border-line-200 bg-surface sm:grid-cols-2 sm:divide-x sm:divide-y-0 sm:[&>*:nth-child(n+3)]:border-t sm:[&>*:nth-child(n+3)]:border-line-200 lg:grid-cols-4 lg:[&>*:nth-child(n+3)]:border-t-0"
+      aria-label="Ringkasan keuangan"
     >
-      <div
-        class="flex flex-col gap-1 px-4 pt-2 sm:flex-row sm:items-center sm:gap-0 sm:px-5 sm:pt-0"
-      >
-        <a
-          [routerLink]="workspaceLink()"
-          class="order-1 ml-auto inline-flex min-h-9 items-center text-xs font-semibold text-accent-600 transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 sm:order-2 sm:ml-0 sm:self-center sm:pl-4"
+      <div class="p-5">
+        <p class="text-[13px] font-medium text-ink-600">Total Pemasukan Lunas</p>
+        <p
+          class="mt-2 whitespace-nowrap text-2xl font-bold leading-none tracking-tight tabular-money text-ink-900 lg:text-xl xl:text-2xl"
         >
-          Lihat semua
-        </a>
-        <div
-          class="order-2 grid w-full grid-cols-3 gap-1 border-b border-line-200 sm:order-1 sm:flex sm:min-w-0 sm:flex-1"
-          role="tablist"
-          aria-label="Daftar tagihan, transaksi, dan rekap kelas"
-        >
-          <button
-            id="workspace-tab-tagihan"
-            type="button"
-            role="tab"
-            aria-controls="workspace-panel-tagihan"
-            [attr.aria-selected]="workspaceTab() === 'tagihan'"
-            (click)="setWorkspaceTab('tagihan')"
-            class="-mb-px inline-flex min-h-11 items-center justify-center border-b-2 px-2 py-2 text-center text-xs font-medium leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 sm:shrink-0 sm:px-3 sm:py-0 sm:text-sm"
-            [class]="
-              workspaceTab() === 'tagihan'
-                ? 'border-primary text-ink-900'
-                : 'border-transparent text-ink-600 hover:text-ink-900'
-            "
-          >
-            @if (!billsUnavailable()) {
-              Tagihan Belum Lunas&nbsp;({{ formatNumber(unpaidBills().length) }})
-            } @else {
-              Tagihan Belum Lunas
-            }
-          </button>
-          <button
-            id="workspace-tab-transaksi"
-            type="button"
-            role="tab"
-            aria-controls="workspace-panel-transaksi"
-            [attr.aria-selected]="workspaceTab() === 'transaksi'"
-            (click)="setWorkspaceTab('transaksi')"
-            class="-mb-px inline-flex min-h-11 items-center justify-center border-b-2 px-2 py-2 text-center text-xs font-medium leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 sm:shrink-0 sm:px-3 sm:py-0 sm:text-sm"
-            [class]="
-              workspaceTab() === 'transaksi'
-                ? 'border-primary text-ink-900'
-                : 'border-transparent text-ink-600 hover:text-ink-900'
-            "
-          >
-            Aktivitas QRIS Terbaru
-          </button>
-          <button
-            id="workspace-tab-kelas"
-            type="button"
-            role="tab"
-            aria-controls="workspace-panel-kelas"
-            [attr.aria-selected]="workspaceTab() === 'kelas'"
-            (click)="setWorkspaceTab('kelas')"
-            class="-mb-px inline-flex min-h-11 items-center justify-center border-b-2 px-2 py-2 text-center text-xs font-medium leading-tight transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 sm:shrink-0 sm:px-3 sm:py-0 sm:text-sm"
-            [class]="
-              workspaceTab() === 'kelas'
-                ? 'border-primary text-ink-900'
-                : 'border-transparent text-ink-600 hover:text-ink-900'
-            "
-          >
-            Rekap per Kelas
-          </button>
-        </div>
+          {{ formatRupiah(settledIncome()) }}
+        </p>
+        <p class="mt-1.5 text-xs text-ink-600">
+          {{ formatNumber(settledCount()) }} transaksi settlement
+        </p>
       </div>
 
-      @if (workspaceTab() === 'tagihan') {
-        <div id="workspace-panel-tagihan" role="tabpanel" aria-labelledby="workspace-tab-tagihan">
-          @if (billsUnavailable()) {
-            <div class="px-5 py-10 text-center">
-              <p class="text-sm font-medium text-ink-900">Data tagihan tidak dapat dimuat</p>
-              <p class="mt-1 text-sm text-ink-600">
-                Daftar tagihan belum lunas tidak tersedia saat ini.
-              </p>
-              <button
-                type="button"
-                (click)="load()"
-                class="mt-4 inline-flex h-11 items-center justify-center gap-1.5 rounded-control border border-line-300 bg-surface px-3 text-xs font-semibold text-ink-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 sm:h-10"
-              >
-                <app-icon name="RefreshCw" [size]="14" />
-                Muat ulang
-              </button>
-            </div>
-          } @else if (unpaidBills().length === 0) {
-            <div class="px-5 py-10 text-center">
-              @if (totalBillCount() > 0) {
-                <p class="text-sm font-medium text-ink-900">Semua tagihan sudah lunas</p>
-                <p class="mt-1 text-sm text-ink-600">
-                  Tidak ada tagihan yang perlu ditindaklanjuti.
-                </p>
-              } @else {
-                <p class="text-sm font-medium text-ink-900">Belum ada tagihan yang tercatat</p>
-                <p class="mt-1 text-sm text-ink-600">
-                  Terbitkan tagihan pertama untuk mulai mencatat pembayaran SPP.
-                </p>
-                <a
-                  routerLink="/admin/tagihan"
-                  class="mt-4 inline-flex h-11 items-center justify-center rounded-control bg-primary px-4 text-xs font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
-                >
-                  Buat tagihan
-                </a>
-              }
-            </div>
-          } @else {
-            @if (invoiceNotice(); as notice) {
-              <div class="border-b border-line-200 px-5 py-3">
-                <app-inline-alert
-                  [tone]="notice.tone"
-                  [message]="notice.message"
-                  [dismissible]="true"
-                  (dismissed)="dismissInvoiceNotice()"
-                />
-              </div>
-            }
-
-            <div class="hidden md:block">
-              <table class="w-full border-collapse text-sm">
-                <thead>
-                  <tr class="border-b border-line-200 text-left text-xs font-medium text-ink-600">
-                    <th scope="col" class="px-5 py-3">Siswa</th>
-                    <th scope="col" class="px-3 py-3">Periode</th>
-                    <th scope="col" class="px-3 py-3">Jatuh Tempo</th>
-                    <th scope="col" class="px-3 py-3 text-right">Nominal</th>
-                    <th scope="col" class="px-5 py-3 text-right">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (item of unpaidBills(); track item.id) {
-                    <tr
-                      class="border-b border-line-200 transition-colors last:border-0 hover:bg-canvas"
-                    >
-                      <td class="px-5 py-3.5">
-                        <p class="truncate text-sm font-semibold text-ink-900">
-                          {{ item.nama ?? 'Siswa' }}
-                        </p>
-                        <p class="mt-0.5 truncate text-xs text-ink-600">
-                          {{ item.nisn ?? 'NISN belum diisi' }} &middot;
-                          {{ classLabelForBill(item) }}
-                        </p>
-                      </td>
-                      <td class="whitespace-nowrap px-3 py-3.5 text-sm text-ink-700">
-                        {{ periodLabel(item.bulan, item.tahun) }}
-                      </td>
-                      <td class="whitespace-nowrap px-3 py-3.5">
-                        <p class="text-sm text-ink-900">{{ formatDate(item.jatuh_tempo) }}</p>
-                        @if (isOverdue(item)) {
-                          <span
-                            class="mt-1 inline-flex items-center gap-1 rounded-[4px] bg-red-50 px-1.5 py-0.5 text-[11px] font-medium text-red-700 ring-1 ring-inset ring-red-700/15"
-                          >
-                            <span class="h-1 w-1 rounded-full bg-red-700" aria-hidden="true"></span>
-                            Terlambat
-                          </span>
-                        }
-                      </td>
-                      <td
-                        class="whitespace-nowrap px-3 py-3.5 text-right text-sm font-semibold tabular-money text-ink-900"
-                      >
-                        {{ formatRupiah(item.nominal) }}
-                      </td>
-                      <td class="px-5 py-3.5">
-                        <div class="flex items-center justify-end gap-2">
-                          <a
-                            routerLink="/admin/tagihan"
-                            class="inline-flex h-9 items-center rounded-control px-2 text-xs font-semibold text-accent-600 transition-colors hover:bg-accent-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
-                            [attr.aria-label]="'Buka detail tagihan ' + (item.nama ?? 'siswa')"
-                          >
-                            Detail
-                          </a>
-                          <button
-                            type="button"
-                            (click)="downloadInvoice(item)"
-                            [disabled]="downloadingInvoice() !== null"
-                            [attr.aria-busy]="downloadingInvoice() === item.id"
-                            [attr.aria-label]="
-                              'Unduh invoice PDF ' +
-                              (item.nama ?? 'siswa') +
-                              ' periode ' +
-                              periodLabel(item.bulan, item.tahun)
-                            "
-                            class="inline-flex h-9 items-center gap-1.5 rounded-control border border-line-300 bg-surface px-2.5 text-xs font-medium text-ink-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
-                          >
-                            @if (downloadingInvoice() === item.id) {
-                              <app-icon name="LoaderCircle" [size]="14" iconClass="animate-spin" />
-                            } @else {
-                              <app-icon name="Download" [size]="14" />
-                            }
-                            Invoice
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-
-            <ul class="divide-y divide-line-200 md:hidden">
-              @for (item of unpaidBills(); track item.id) {
-                <li class="px-5 py-4 transition-colors hover:bg-canvas">
-                  <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0">
-                      <p class="truncate text-sm font-semibold text-ink-900">
-                        {{ item.nama ?? 'Siswa' }}
-                      </p>
-                      <p class="mt-0.5 text-xs leading-snug text-ink-600">
-                        {{ item.nisn ?? 'NISN belum diisi' }} &middot;
-                        {{ classLabelForBill(item) }}
-                      </p>
-                    </div>
-                    <p class="shrink-0 text-sm font-semibold tabular-money text-ink-900">
-                      {{ formatRupiah(item.nominal) }}
-                    </p>
-                  </div>
-
-                  <div
-                    class="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-ink-600"
-                  >
-                    <span>{{ periodLabel(item.bulan, item.tahun) }}</span>
-                    <span aria-hidden="true">&middot;</span>
-                    <span>Jatuh tempo {{ formatDate(item.jatuh_tempo) }}</span>
-                    @if (isOverdue(item)) {
-                      <span
-                        class="inline-flex items-center gap-1 rounded-[4px] bg-red-50 px-1.5 py-0.5 font-medium text-red-700 ring-1 ring-inset ring-red-700/15"
-                      >
-                        <span class="h-1 w-1 rounded-full bg-red-700" aria-hidden="true"></span>
-                        Terlambat
-                      </span>
-                    }
-                  </div>
-
-                  <div class="mt-3 flex items-center justify-between gap-3">
-                    <a
-                      routerLink="/admin/tagihan"
-                      class="inline-flex h-11 items-center rounded-control px-2 text-xs font-semibold text-accent-600 transition-colors hover:bg-accent-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
-                      [attr.aria-label]="'Buka detail tagihan ' + (item.nama ?? 'siswa')"
-                    >
-                      Detail
-                    </a>
-                    <button
-                      type="button"
-                      (click)="downloadInvoice(item)"
-                      [disabled]="downloadingInvoice() !== null"
-                      [attr.aria-busy]="downloadingInvoice() === item.id"
-                      [attr.aria-label]="
-                        'Unduh invoice PDF ' +
-                        (item.nama ?? 'siswa') +
-                        ' periode ' +
-                        periodLabel(item.bulan, item.tahun)
-                      "
-                      class="inline-flex h-11 items-center gap-1.5 rounded-control border border-line-300 bg-surface px-3 text-xs font-medium text-ink-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600"
-                    >
-                      @if (downloadingInvoice() === item.id) {
-                        <app-icon name="LoaderCircle" [size]="14" iconClass="animate-spin" />
-                      } @else {
-                        <app-icon name="Download" [size]="14" />
-                      }
-                      Invoice
-                    </button>
-                  </div>
-                </li>
-              }
-            </ul>
-          }
-        </div>
-      }
-
-      @if (workspaceTab() === 'transaksi') {
-        <div
-          id="workspace-panel-transaksi"
-          role="tabpanel"
-          aria-labelledby="workspace-tab-transaksi"
+      <div class="p-5">
+        <p class="text-[13px] font-medium text-ink-600">Piutang Belum Lunas</p>
+        <p
+          class="mt-2 whitespace-nowrap text-2xl font-bold leading-none tracking-tight tabular-money text-ink-900 lg:text-xl xl:text-2xl"
         >
-          @if (transactionsFailed()) {
-            <div class="px-5 py-10 text-center">
-              <p class="text-sm font-medium text-ink-900">Data transaksi tidak dapat dimuat</p>
-              <p class="mt-1 text-sm text-ink-600">
-                Riwayat pembayaran QRIS tidak tersedia saat ini.
-              </p>
-              <button
-                type="button"
-                (click)="load()"
-                class="mt-4 inline-flex h-11 items-center justify-center gap-1.5 rounded-control border border-line-300 bg-surface px-3 text-xs font-semibold text-ink-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 sm:h-10"
-              >
-                <app-icon name="RefreshCw" [size]="14" />
-                Muat ulang
-              </button>
-            </div>
-          } @else if (recentTransactions().length === 0) {
-            <div class="px-5 py-10 text-center">
-              <p class="text-sm font-medium text-ink-900">Belum ada transaksi QRIS</p>
-              <p class="mt-1 text-sm text-ink-600">
-                Transaksi akan muncul setelah pembayaran diterima.
-              </p>
-            </div>
+          @if (billsFailed()) {
+            Tidak tersedia
           } @else {
-            <div class="hidden md:block">
-              <table class="w-full border-collapse text-sm">
-                <thead>
-                  <tr class="border-b border-line-200 text-left text-xs font-medium text-ink-600">
-                    <th scope="col" class="px-5 py-3">Order ID</th>
-                    <th scope="col" class="px-3 py-3">Siswa</th>
-                    <th scope="col" class="px-3 py-3">Periode</th>
-                    <th scope="col" class="px-3 py-3">Waktu Transaksi</th>
-                    <th scope="col" class="px-3 py-3 text-right">Nominal</th>
-                    <th scope="col" class="px-5 py-3 text-right">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (item of recentTransactions(); track item.id) {
-                    <tr
-                      class="border-b border-line-200 transition-colors last:border-0 hover:bg-canvas"
-                    >
-                      <td class="px-5 py-3.5">
-                        <span class="font-mono text-xs text-ink-700">{{ item.order_id }}</span>
-                      </td>
-                      <td class="px-3 py-3.5">
-                        <p class="truncate text-sm font-medium text-ink-900">
-                          {{ item.nama ?? '-' }}
-                        </p>
-                        @if (item.nisn) {
-                          <p class="mt-0.5 truncate text-xs text-ink-600">{{ item.nisn }}</p>
-                        }
-                      </td>
-                      <td class="whitespace-nowrap px-3 py-3.5 text-sm text-ink-700">
-                        {{ periodLabel(item.bulan, item.tahun) }}
-                      </td>
-                      <td class="whitespace-nowrap px-3 py-3.5 text-sm text-ink-700">
-                        {{ formatDateTime(item.transaction_time ?? item.created_at) }}
-                      </td>
-                      <td
-                        class="whitespace-nowrap px-3 py-3.5 text-right text-sm font-semibold tabular-money text-ink-900"
-                      >
-                        {{ formatRupiah(item.gross_amount) }}
-                      </td>
-                      <td class="px-5 py-3.5 text-right">
-                        <app-status-badge
-                          [label]="transactionBadgeLabel(item.transaction_status)"
-                          [tone]="transactionTone(item.transaction_status)"
-                        />
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
+            {{ formatRupiah(outstandingAmount() ?? 0) }}
+          }
+        </p>
+        <p class="mt-1.5 text-xs text-ink-600">
+          {{ formatNumber(outstandingCount()) }} tagihan
+          @if (overdueCount() > 0) {
+            <span aria-hidden="true">&middot;</span>
+            {{ formatNumber(overdueCount()) }} terlambat
+          }
+        </p>
+      </div>
 
-            <ul class="divide-y divide-line-200 md:hidden">
-              @for (item of recentTransactions(); track item.id) {
-                <li class="px-5 py-4 transition-colors hover:bg-canvas">
-                  <div class="flex items-start justify-between gap-3">
-                    <span class="min-w-0 truncate font-mono text-[11px] text-ink-600">{{
-                      item.order_id
-                    }}</span>
-                    <p class="shrink-0 text-sm font-semibold tabular-money text-ink-900">
-                      {{ formatRupiah(item.gross_amount) }}
-                    </p>
-                  </div>
-                  <div class="mt-1.5 flex items-start justify-between gap-2">
-                    <div class="min-w-0">
-                      <p class="truncate text-sm font-medium text-ink-900">
-                        {{ item.nama ?? '-' }}
-                      </p>
-                      <p class="mt-0.5 text-xs text-ink-600">
-                        {{ periodLabel(item.bulan, item.tahun) }} &middot;
-                        {{ formatDateTime(item.transaction_time ?? item.created_at) }}
-                      </p>
-                    </div>
-                    <app-status-badge
-                      class="shrink-0"
-                      [label]="transactionBadgeLabel(item.transaction_status)"
-                      [tone]="transactionTone(item.transaction_status)"
-                    />
-                  </div>
-                </li>
-              }
-            </ul>
+      <div class="p-5">
+        <p class="text-[13px] font-medium text-ink-600">Total Target Tagihan</p>
+        <p
+          class="mt-2 whitespace-nowrap text-2xl font-bold leading-none tracking-tight tabular-money text-ink-900 lg:text-xl xl:text-2xl"
+        >
+          @if (billsFailed()) {
+            Tidak tersedia
+          } @else {
+            {{ formatRupiah(totalBillValue() ?? 0) }}
+          }
+        </p>
+        <p class="mt-1.5 text-xs text-ink-600">
+          {{ formatNumber(totalBillCount()) }} tagihan terdaftar
+        </p>
+      </div>
+
+      <div class="p-5">
+        <p class="text-[13px] font-medium text-ink-600">Rasio Pelunasan</p>
+        <p
+          class="mt-2 whitespace-nowrap text-2xl font-bold leading-none tracking-tight tabular-money text-ink-900 lg:text-xl xl:text-2xl"
+        >
+          @if (billsFailed()) {
+            Tidak tersedia
+          } @else {
+            {{ paidPercentLabel() }}
+          }
+        </p>
+        <div
+          class="mt-2 h-1.5 overflow-hidden rounded-full bg-line-200"
+          role="progressbar"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          [attr.aria-valuenow]="billsFailed() ? 0 : paidPercentRounded()"
+          [attr.aria-label]="'Rasio pelunasan ' + paidPercentLabel()"
+        >
+          <div
+            class="h-full rounded-full bg-green-700 transition-[width] duration-150 dark:bg-green-500"
+            [style.width.%]="billsFailed() ? 0 : paidPercent()"
+          ></div>
+        </div>
+        <p class="mt-1.5 text-xs text-ink-600">
+          {{ formatNumber(paidCount()) }} dari {{ formatNumber(totalBillCount()) }} tagihan lunas
+        </p>
+      </div>
+    </section>
+
+    <div class="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+      <section
+        class="@container overflow-hidden rounded-xl border border-line-200 bg-surface lg:col-span-7"
+        aria-label="Daftar tagihan"
+      >
+        <div class="border-b border-line-200 p-4">
+          <div class="flex flex-col gap-3 @md:flex-row @md:items-center">
+            <label class="relative block min-w-0 flex-1">
+              <span class="sr-only">Cari tagihan</span>
+              <app-icon
+                name="Search"
+                [size]="15"
+                iconClass="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-600"
+              />
+              <input
+                type="search"
+                autocomplete="off"
+                [value]="searchQuery()"
+                (input)="onSearchInput($event)"
+                placeholder="Cari nama siswa, NISN, atau kelas..."
+                class="h-11 w-full rounded-control border border-line-300 bg-surface pl-9 pr-3 text-sm text-ink-900 placeholder:text-ink-600/70 focus-visible:border-accent-600 focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent-600 sm:h-10"
+              />
+            </label>
 
             <div
-              class="flex flex-col gap-2 border-t border-line-200 px-5 py-3 sm:flex-row sm:items-center sm:justify-between"
+              class="inline-flex w-full shrink-0 rounded-control border border-line-200 bg-canvas p-0.5 @md:w-fit"
+              role="group"
+              aria-label="Filter status tagihan"
             >
-              <p class="text-xs text-ink-600">
-                Menampilkan {{ formatNumber(recentTransactions().length) }} transaksi terbaru.
-              </p>
-              <a
-                routerLink="/admin/transaksi"
-                class="inline-flex min-h-11 items-center text-xs font-semibold text-accent-600 transition-colors hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 sm:min-h-9"
-              >
-                Lihat semua transaksi
-              </a>
+              @for (option of filters; track option.value) {
+                <button
+                  type="button"
+                  (click)="setFilter(option.value)"
+                  [attr.aria-pressed]="activeFilter() === option.value"
+                  class="inline-flex h-11 flex-1 items-center justify-center rounded-[4px] px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 sm:h-9 @md:flex-none"
+                  [class]="
+                    activeFilter() === option.value
+                      ? 'bg-surface text-ink-900 ring-1 ring-line-200'
+                      : 'text-ink-600 hover:text-ink-900'
+                  "
+                >
+                  {{ option.label }}
+                </button>
+              }
             </div>
-          }
+          </div>
         </div>
-      }
 
-      @if (workspaceTab() === 'kelas') {
-        <div id="workspace-panel-kelas" role="tabpanel" aria-labelledby="workspace-tab-kelas">
-          @if (billsUnavailable()) {
-            <div class="px-5 py-10 text-center">
-              <p class="text-sm font-medium text-ink-900">Data tagihan tidak dapat dimuat</p>
-              <p class="mt-1 text-sm text-ink-600">
-                Rekap per kelas membutuhkan data tagihan yang lengkap.
-              </p>
+        @if (filteredRows().length === 0) {
+          <div class="px-4 py-10 text-center">
+            <app-icon name="ReceiptText" [size]="24" iconClass="mx-auto text-ink-600" />
+            <p class="mt-2 text-sm font-medium text-ink-900">
+              @if (billsFailed()) {
+                Data tagihan tidak dapat dimuat
+              } @else if (billRows().length === 0) {
+                Belum ada tagihan terdaftar
+              } @else {
+                Tidak ada tagihan yang cocok
+              }
+            </p>
+            <p class="mt-1 text-xs text-ink-600">
+              @if (billsFailed()) {
+                Muat ulang halaman untuk mencoba lagi.
+              } @else if (billRows().length === 0) {
+                Tagihan yang dibuat akan muncul di sini.
+              } @else {
+                Ubah kata kunci atau filter untuk melihat tagihan lain.
+              }
+            </p>
+          </div>
+        } @else {
+          <ul class="divide-y divide-line-200">
+            @for (row of filteredRows(); track row.bill.id) {
+              <li>
+                <button
+                  type="button"
+                  (click)="selectBill(row.bill.id)"
+                  [attr.aria-pressed]="selectedTagihanId() === row.bill.id"
+                  [attr.data-bill-id]="row.bill.id"
+                  class="grid w-full grid-cols-[minmax(0,1fr)_auto] items-start gap-3 border-l-2 px-4 py-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent-600"
+                  [class]="
+                    selectedTagihanId() === row.bill.id
+                      ? 'border-l-primary bg-violet-500/[0.06]'
+                      : 'border-l-transparent hover:bg-slate-50 dark:hover:bg-white/[0.04]'
+                  "
+                >
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <p class="truncate text-sm font-semibold text-ink-900">
+                        {{ row.studentName }}
+                      </p>
+                      @if (row.overdueDays !== null) {
+                        <span
+                          class="inline-flex items-center rounded-[4px] bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-inset ring-amber-700/15"
+                        >
+                          Terlambat {{ row.overdueDays }} hari
+                        </span>
+                      }
+                    </div>
+                    <p class="mt-0.5 truncate text-xs text-ink-600">
+                      {{ row.nisn }} &middot; {{ row.classLabel }}
+                    </p>
+                    <p class="mt-1.5 text-xs text-ink-600">
+                      {{ row.period }} &middot; Jatuh tempo {{ row.dueDate }}
+                    </p>
+                  </div>
+
+                  <div class="flex shrink-0 flex-col items-end gap-1.5">
+                    <p class="text-sm font-semibold tabular-money text-ink-900">
+                      {{ formatRupiah(row.amount) }}
+                    </p>
+                    <app-status-badge
+                      [label]="billLabel(row.bill.status)"
+                      [tone]="billTone(row.bill.status)"
+                    />
+                  </div>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </section>
+
+      <aside
+        class="@container rounded-xl border border-line-200 bg-surface p-5 lg:sticky lg:top-6 lg:col-span-5"
+        aria-label="Rincian tagihan terpilih"
+      >
+        @if (selectedRow(); as row) {
+          <div class="flex flex-col gap-3">
+            <div class="min-w-0">
+              <p class="text-xs font-medium text-ink-600">Tagihan terpilih</p>
+              <h2 class="mt-0.5 text-lg font-semibold leading-tight text-ink-900">
+                Tagihan {{ row.period }}
+              </h2>
+              <p class="mt-0.5 text-xs text-ink-600">Referensi #{{ row.bill.id }}</p>
+            </div>
+
+            <div class="flex flex-col gap-2 @sm:flex-row">
               <button
                 type="button"
-                (click)="load()"
-                class="mt-4 inline-flex h-11 items-center justify-center gap-1.5 rounded-control border border-line-300 bg-surface px-3 text-xs font-semibold text-ink-700 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 sm:h-10"
+                (click)="downloadInvoice(row.bill)"
+                [disabled]="invoiceBusy() !== null"
+                [attr.aria-busy]="invoiceBusy() === row.bill.id"
+                class="inline-flex h-11 items-center justify-center gap-1.5 rounded-control border border-line-300 bg-surface px-3 text-xs font-medium text-ink-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 sm:h-10"
               >
-                <app-icon name="RefreshCw" [size]="14" />
-                Muat ulang
+                @if (invoiceBusy() === row.bill.id) {
+                  <app-icon name="LoaderCircle" [size]="14" iconClass="animate-spin" />
+                  Menyiapkan
+                } @else {
+                  <app-icon name="Download" [size]="14" />
+                  Unduh Invoice PDF
+                }
               </button>
+              <a
+                routerLink="/admin/tagihan"
+                class="inline-flex h-11 items-center justify-center gap-1.5 rounded-control bg-primary px-3 text-xs font-semibold text-on-primary transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-600 sm:h-10"
+              >
+                <app-icon name="ReceiptText" [size]="14" />
+                Buka di Tagihan
+              </a>
             </div>
-          } @else if (classRecaps().length === 0) {
-            <div class="px-5 py-10 text-center">
-              <p class="text-sm font-medium text-ink-900">Belum ada data kelas</p>
-              <p class="mt-1 text-sm text-ink-600">
-                Rekap muncul setelah siswa dan tagihan tercatat.
-              </p>
-            </div>
-          } @else {
-            @if (studentsFailed()) {
-              <p class="border-b border-line-200 px-5 py-3 text-xs text-ink-600">
-                Jumlah siswa tidak tersedia karena data siswa gagal dimuat.
-              </p>
-            }
+          </div>
 
-            <div class="hidden md:block">
-              <table class="w-full border-collapse text-sm">
-                <thead>
-                  <tr class="border-b border-line-200 text-left text-xs font-medium text-ink-600">
-                    <th scope="col" class="px-5 py-3">Kelas</th>
-                    <th scope="col" class="px-3 py-3 text-right">Jumlah Siswa</th>
-                    <th scope="col" class="px-3 py-3 text-right">Tagihan Lunas</th>
-                    <th scope="col" class="px-3 py-3 text-right">Belum Lunas</th>
-                    <th scope="col" class="px-3 py-3 text-right">Nominal Terkumpul</th>
-                    <th scope="col" class="px-5 py-3 text-right">Progres</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (item of classRecaps(); track item.label) {
-                    <tr
-                      class="border-b border-line-200 transition-colors last:border-0 hover:bg-canvas"
-                    >
-                      <td class="px-5 py-3.5 text-sm font-medium text-ink-900">
-                        {{ item.label }}
-                      </td>
-                      <td class="px-3 py-3.5 text-right text-sm tabular-money text-ink-700">
-                        {{ item.studentCount === null ? '-' : formatNumber(item.studentCount) }}
-                      </td>
-                      <td class="px-3 py-3.5 text-right text-sm tabular-money text-ink-700">
-                        {{ formatNumber(item.paidBills) }}
-                      </td>
-                      <td class="px-3 py-3.5 text-right text-sm tabular-money text-ink-700">
-                        {{ formatNumber(item.unpaidBills) }}
-                      </td>
-                      <td
-                        class="px-3 py-3.5 text-right text-sm font-semibold tabular-money text-ink-900"
-                      >
-                        {{ formatRupiah(item.collected) }}
-                      </td>
-                      <td class="px-5 py-3.5">
-                        <div class="flex items-center justify-end gap-2">
-                          <span class="text-xs font-medium tabular-money text-ink-700"
-                            >{{ item.percent }}%</span
-                          >
-                          <div
-                            class="h-1.5 w-24 overflow-hidden rounded-full bg-line-200"
-                            role="progressbar"
-                            aria-valuemin="0"
-                            aria-valuemax="100"
-                            [attr.aria-valuenow]="item.percent"
-                            [attr.aria-label]="
-                              item.label + ' ' + item.percent + ' persen terkumpul'
-                            "
-                          >
-                            <span
-                              class="block h-full rounded-full"
-                              [class]="item.percent === 100 ? 'bg-green-700' : 'bg-primary'"
-                              [style.width.%]="item.percent"
-                            ></span>
-                          </div>
-                        </div>
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
+          <dl
+            class="mt-4 grid grid-cols-1 gap-y-2.5 rounded-control border border-line-200 bg-canvas p-4 @sm:grid-cols-2 @sm:gap-x-4 @sm:gap-y-3"
+          >
+            <div class="min-w-0">
+              <dt class="text-[11px] font-medium text-ink-600">Nama Siswa</dt>
+              <dd class="mt-0.5 truncate text-sm font-semibold text-ink-900">
+                {{ row.studentName }}
+              </dd>
             </div>
+            <div class="min-w-0">
+              <dt class="text-[11px] font-medium text-ink-600">NISN</dt>
+              <dd class="mt-0.5 truncate text-sm tabular-money text-ink-900">{{ row.nisn }}</dd>
+            </div>
+            <div class="min-w-0">
+              <dt class="text-[11px] font-medium text-ink-600">Kelas</dt>
+              <dd class="mt-0.5 truncate text-sm text-ink-900">{{ row.classLabel }}</dd>
+            </div>
+            <div class="min-w-0">
+              <dt class="text-[11px] font-medium text-ink-600">Tahun Ajaran</dt>
+              <dd class="mt-0.5 text-sm text-ink-900">
+                {{ academicMeta(row.bill) }}
+              </dd>
+            </div>
+          </dl>
 
-            <ul class="divide-y divide-line-200 md:hidden">
-              @for (item of classRecaps(); track item.label) {
-                <li class="px-5 py-4">
-                  <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0">
-                      <p class="text-sm font-semibold text-ink-900">{{ item.label }}</p>
-                      <p class="mt-0.5 text-xs text-ink-600">
-                        @if (item.studentCount === null) {
-                          Jumlah siswa tidak tersedia
-                        } @else {
-                          {{ formatNumber(item.studentCount) }} siswa
-                        }
-                      </p>
-                    </div>
-                    <div class="shrink-0 text-right">
-                      <p class="text-sm font-semibold tabular-money text-ink-900">
-                        {{ formatRupiah(item.collected) }}
-                      </p>
-                      <p class="mt-0.5 text-xs text-ink-600">terkumpul</p>
-                    </div>
-                  </div>
-                  <div class="mt-2 flex items-center justify-between text-xs text-ink-600">
-                    <span>
-                      {{ formatNumber(item.paidBills) }} lunas &middot;
-                      {{ formatNumber(item.unpaidBills) }} belum lunas
-                    </span>
-                    <span class="font-medium tabular-money text-ink-700">{{ item.percent }}%</span>
-                  </div>
-                  <div
-                    class="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-line-200"
-                    role="progressbar"
-                    aria-valuemin="0"
-                    aria-valuemax="100"
-                    [attr.aria-valuenow]="item.percent"
-                    [attr.aria-label]="item.label + ' ' + item.percent + ' persen terkumpul'"
+          <h3 class="mt-5 text-sm font-semibold text-ink-900">Rincian Biaya</h3>
+          <dl class="mt-1 divide-y divide-line-200 text-sm">
+            <div class="flex items-center justify-between gap-3 py-2.5">
+              <dt class="text-ink-600">Nominal SPP</dt>
+              <dd class="font-semibold tabular-money text-ink-900">
+                {{ formatRupiah(row.amount) }}
+              </dd>
+            </div>
+            <div class="flex items-center justify-between gap-3 py-2.5">
+              <dt class="text-ink-600">Status Pembayaran</dt>
+              <dd>
+                <app-status-badge
+                  [label]="billLabel(row.bill.status)"
+                  [tone]="billTone(row.bill.status)"
+                />
+              </dd>
+            </div>
+            <div class="flex items-center justify-between gap-3 py-2.5">
+              <dt class="text-ink-600">Tanggal Jatuh Tempo</dt>
+              <dd class="flex flex-wrap items-center justify-end gap-2 text-right">
+                <span class="font-medium text-ink-900">{{ row.dueDate }}</span>
+                @if (row.overdueDays !== null) {
+                  <span
+                    class="inline-flex items-center rounded-[4px] bg-amber-50 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 ring-1 ring-inset ring-amber-700/15"
                   >
-                    <span
-                      class="block h-full rounded-full"
-                      [class]="item.percent === 100 ? 'bg-green-700' : 'bg-primary'"
-                      [style.width.%]="item.percent"
-                    ></span>
-                  </div>
-                </li>
+                    Terlambat {{ row.overdueDays }} hari
+                  </span>
+                }
+              </dd>
+            </div>
+          </dl>
+
+          <div class="mt-5 border-t border-line-200 pt-4">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-sm font-semibold text-ink-900">Riwayat Pembayaran &amp; QRIS</h3>
+              @if (selectedTransactions().length > 0) {
+                <span class="text-xs text-ink-600">
+                  {{ selectedTransactions().length }} percobaan
+                </span>
               }
-            </ul>
-          }
-        </div>
-      }
-    </section>
+            </div>
+
+            @if (selectedTransactions().length === 0) {
+              <p class="mt-2 text-xs leading-relaxed text-ink-600">
+                Belum ada percobaan pembayaran QRIS untuk tagihan ini.
+              </p>
+            } @else {
+              <ul class="mt-2 divide-y divide-line-200">
+                @for (trx of selectedTransactions(); track trx.id) {
+                  <li class="py-2.5">
+                    <div class="flex items-center justify-between gap-3">
+                      <p class="min-w-0 truncate font-mono text-[12px] font-medium text-ink-900">
+                        {{ trx.order_id }}
+                      </p>
+                      <app-status-badge
+                        [label]="transactionBadgeLabel(trx.transaction_status)"
+                        [tone]="transactionTone(trx.transaction_status)"
+                      />
+                    </div>
+                    <div class="mt-1 flex items-center justify-between gap-3 text-xs text-ink-600">
+                      <span>{{ formatDateTime(trx.transaction_time ?? trx.created_at) }}</span>
+                      <span class="font-medium tabular-money text-ink-700">
+                        {{ formatRupiahFrom(trx.gross_amount) }}
+                      </span>
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        } @else {
+          <div
+            class="flex min-h-[280px] flex-col items-center justify-center px-4 py-10 text-center"
+          >
+            <app-icon name="ReceiptText" [size]="28" iconClass="text-ink-600" />
+            <p class="mt-3 text-sm font-semibold text-ink-900">Belum ada tagihan dipilih</p>
+            <p class="mt-1 text-xs leading-relaxed text-ink-600">
+              @if (billsFailed()) {
+                Data tagihan tidak dapat dimuat. Muat ulang halaman untuk mencoba lagi.
+              } @else if (billRows().length === 0) {
+                Belum ada tagihan terdaftar.
+              } @else {
+                Pilih tagihan pada daftar untuk melihat rincian.
+              }
+            </p>
+          </div>
+        }
+      </aside>
+    </div>
   }
 </div>

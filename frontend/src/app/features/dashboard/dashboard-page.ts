@@ -5,10 +5,12 @@ import { Observable, catchError, forkJoin, map, of } from 'rxjs';
 import { DashboardStats } from '../../core/dashboard/dashboard.model';
 import { DashboardService } from '../../core/dashboard/dashboard.service';
 import { apiErrorMessage } from '../../core/http/http-error.util';
-import { InvoiceService } from '../../core/invoice/invoice.service';
+import { InvoicePdfService } from '../../core/invoice/invoice-pdf.service';
+import { InvoiceFile } from '../../core/invoice/invoice.model';
+import { buildInvoiceData } from '../../core/invoice/invoice.util';
 import { Kelas } from '../../core/kelas/kelas.model';
 import { KelasService } from '../../core/kelas/kelas.service';
-import { toNumber } from '../../core/pdf/document-format';
+import { semesterLabel, toNumber } from '../../core/pdf/document-format';
 import { SiswaListItem } from '../../core/siswa/siswa.model';
 import { SiswaService } from '../../core/siswa/siswa.service';
 import { Tagihan } from '../../core/tagihan/tagihan.model';
@@ -21,6 +23,7 @@ import {
   formatDate,
   formatDateTime,
   formatNumber,
+  formatRupiah,
   formatRupiahFrom,
 } from '../../shared/util/format';
 import { periodLabel } from '../../shared/util/months';
@@ -35,9 +38,12 @@ import { InlineAlert } from '../../shared/ui/inline-alert/inline-alert';
 import { StatePanel } from '../../shared/ui/state-panel/state-panel';
 import { StatusBadge } from '../../shared/ui/status-badge/status-badge';
 
-const RECENT_TRANSACTION_LIMIT = 8;
+type BillFilter = 'semua' | 'terlambat' | 'lunas';
 
-type WorkspaceTab = 'tagihan' | 'transaksi' | 'kelas';
+interface FilterOption {
+  value: BillFilter;
+  label: string;
+}
 
 interface LoadedList<T> {
   data: T[];
@@ -48,33 +54,18 @@ interface SourceFailure {
   label: string;
 }
 
-interface PaymentBreakdown {
-  total: number;
-  paid: number;
-  pending: number;
-  remaining: number;
-  paidCount: number;
-  pendingCount: number;
-  remainingCount: number;
-  pendingAvailable: boolean;
+interface BillRow {
+  bill: Tagihan;
+  studentName: string;
+  nisn: string;
+  classLabel: string;
+  period: string;
+  dueDate: string;
+  amount: number;
+  overdueDays: number | null;
 }
 
-interface ClassRecap {
-  label: string;
-  studentCount: number | null;
-  totalBills: number;
-  paidBills: number;
-  unpaidBills: number;
-  collected: number;
-  totalValue: number;
-  percent: number;
-}
-
-interface ClassPriority {
-  label: string;
-  unpaidCount: number;
-  unpaidAmount: number;
-}
+const DAY_MS = 86_400_000;
 
 function joinLabels(labels: string[]): string {
   if (labels.length === 0) {
@@ -103,6 +94,10 @@ function dueTime(value: string | null | undefined): number {
   return Number.isNaN(time) ? Number.POSITIVE_INFINITY : time;
 }
 
+const percentFormatter = new Intl.NumberFormat('id-ID', {
+  maximumFractionDigits: 1,
+});
+
 @Component({
   selector: 'app-dashboard-page',
   imports: [RouterLink, StatusBadge, AppIcon, InlineAlert, StatePanel],
@@ -116,7 +111,7 @@ export class DashboardPage {
   private readonly tahunAjaranService = inject(TahunAjaranService);
   private readonly siswaService = inject(SiswaService);
   private readonly kelasService = inject(KelasService);
-  private readonly invoiceService = inject(InvoiceService);
+  private readonly invoicePdfService = inject(InvoicePdfService);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly statsState = signal<DashboardStats | null>(null);
@@ -128,31 +123,27 @@ export class DashboardPage {
   private readonly loadingState = signal(true);
   private readonly errorState = signal<string | null>(null);
   private readonly failuresState = signal<SourceFailure[]>([]);
-  private readonly workspaceTabState = signal<WorkspaceTab>('tagihan');
-  private readonly invoiceDownloadState = signal<number | null>(null);
-  private readonly invoiceNoticeState = signal<{
+  private readonly invoiceBusyState = signal<number | null>(null);
+  private readonly noticeState = signal<{
     tone: 'success' | 'error';
     message: string;
   } | null>(null);
 
+  readonly selectedTagihanId = signal<number | null>(null);
+  readonly activeFilter = signal<BillFilter>('semua');
+  readonly searchQuery = signal('');
+
   readonly stats = this.statsState.asReadonly();
   readonly loading = this.loadingState.asReadonly();
   readonly error = this.errorState.asReadonly();
-  readonly downloadingInvoice = this.invoiceDownloadState.asReadonly();
-  readonly invoiceNotice = this.invoiceNoticeState.asReadonly();
-  readonly workspaceTab = this.workspaceTabState.asReadonly();
+  readonly invoiceBusy = this.invoiceBusyState.asReadonly();
+  readonly notice = this.noticeState.asReadonly();
 
-  /** Tautan "Lihat semua" mengikuti data yang sedang dibuka. */
-  readonly workspaceLink = computed(() => {
-    switch (this.workspaceTabState()) {
-      case 'transaksi':
-        return '/admin/transaksi';
-      case 'kelas':
-        return '/admin/kelas';
-      default:
-        return '/admin/tagihan';
-    }
-  });
+  protected readonly filters: FilterOption[] = [
+    { value: 'semua', label: 'Semua' },
+    { value: 'terlambat', label: 'Terlambat' },
+    { value: 'lunas', label: 'Lunas' },
+  ];
 
   readonly failures = computed(() => this.failuresState().map((failure) => failure.label));
 
@@ -166,7 +157,6 @@ export class DashboardPage {
 
   readonly billsFailed = computed(() => this.hasFailure('Tagihan'));
   readonly transactionsFailed = computed(() => this.hasFailure('Transaksi'));
-  readonly tahunAjaranFailed = computed(() => this.hasFailure('Tahun ajaran'));
   readonly studentsFailed = computed(() => this.hasFailure('Siswa'));
 
   readonly academicYearLabel = computed(() => {
@@ -175,186 +165,10 @@ export class DashboardPage {
       const semester = year.semester === 'GANJIL' ? 'Ganjil' : 'Genap';
       return `TA ${year.nama} · ${semester}`;
     }
-    if (this.tahunAjaranFailed()) {
+    if (this.hasFailure('Tahun ajaran')) {
       return 'Tahun ajaran tidak tersedia';
     }
     return 'Tahun ajaran belum diatur';
-  });
-
-  readonly isAcademicYearActive = computed(() =>
-    this.tahunAjaranState().some((item) => Boolean(item.aktif)),
-  );
-
-  /** Tagihan belum lunas, diurutkan dari jatuh tempo paling mendesak. */
-  readonly unpaidBills = computed(() =>
-    this.tagihanState()
-      .filter((bill) => bill.status === 'BELUM_LUNAS')
-      .sort((a, b) => dueTime(a.jatuh_tempo) - dueTime(b.jatuh_tempo)),
-  );
-
-  readonly overdueCount = computed(
-    () => this.unpaidBills().filter((bill) => this.isOverdue(bill)).length,
-  );
-
-  readonly totalBillCount = computed(() => {
-    const bills = this.tagihanState();
-    if (!this.billsFailed() && bills.length > 0) {
-      return bills.length;
-    }
-    return this.statsState()?.totalTagihan ?? 0;
-  });
-
-  readonly totalBillValue = computed<number | null>(() => {
-    if (this.billsFailed()) {
-      return null;
-    }
-    const bills = this.tagihanState();
-    if (bills.length === 0) {
-      return (this.statsState()?.totalTagihan ?? 0) === 0 ? 0 : null;
-    }
-    return bills.reduce((total, bill) => total + toNumber(bill.nominal), 0);
-  });
-
-  readonly billsUnavailable = computed(() => this.billsFailed() || this.totalBillValue() === null);
-
-  readonly paidBillCount = computed(() => {
-    const bills = this.tagihanState();
-    if (!this.billsFailed() && bills.length > 0) {
-      return bills.filter((bill) => bill.status === 'LUNAS').length;
-    }
-    return this.statsState()?.totalLunas ?? 0;
-  });
-
-  readonly paidBillValue = computed<number | null>(() => {
-    if (this.billsUnavailable()) {
-      return null;
-    }
-    return this.tagihanState()
-      .filter((bill) => bill.status === 'LUNAS')
-      .reduce((total, bill) => total + toNumber(bill.nominal), 0);
-  });
-
-  readonly outstandingAmount = computed<number | null>(() => {
-    if (this.billsUnavailable()) {
-      return null;
-    }
-    return this.tagihanState()
-      .filter((bill) => bill.status === 'BELUM_LUNAS')
-      .reduce((total, bill) => total + toNumber(bill.nominal), 0);
-  });
-
-  readonly outstandingBillCount = computed(() => {
-    const bills = this.tagihanState();
-    if (!this.billsFailed() && bills.length > 0) {
-      return bills.filter((bill) => bill.status === 'BELUM_LUNAS').length;
-    }
-    return this.statsState()?.totalBelumLunas ?? 0;
-  });
-
-  readonly settledIncome = computed(() => this.statsState()?.totalPendapatan ?? 0);
-
-  readonly collectionPercent = computed<number | null>(() => {
-    const total = this.totalBillValue();
-    if (total === null || total <= 0) {
-      return null;
-    }
-    return Math.round((this.settledIncome() / total) * 100);
-  });
-
-  readonly collectionPercentLabel = computed(() => {
-    const percent = this.collectionPercent();
-    if (percent === null) {
-      return null;
-    }
-    return percent > 100 ? 'melebihi total tagihan' : `${percent}% terkumpul`;
-  });
-
-  private readonly pendingTransactions = computed(() => {
-    if (this.transactionsFailed()) {
-      return [];
-    }
-    const unpaidIds = new Set(this.unpaidBills().map((bill) => bill.id));
-    const latestByBill = new Map<number, Transaksi>();
-
-    for (const transaction of this.transaksiState()) {
-      if (transaction.transaction_status !== 'PENDING' || !unpaidIds.has(transaction.tagihan_id)) {
-        continue;
-      }
-      const current = latestByBill.get(transaction.tagihan_id);
-      if (
-        !current ||
-        this.timeOf(transaction.transaction_time ?? transaction.created_at) >
-          this.timeOf(current.transaction_time ?? current.created_at)
-      ) {
-        latestByBill.set(transaction.tagihan_id, transaction);
-      }
-    }
-
-    return [...latestByBill.values()];
-  });
-
-  readonly pendingQrisAmount = computed<number | null>(() => {
-    if (this.transactionsFailed()) {
-      return null;
-    }
-    return this.pendingTransactions().reduce(
-      (total, transaction) => total + toNumber(transaction.gross_amount),
-      0,
-    );
-  });
-
-  readonly paymentBreakdown = computed<PaymentBreakdown | null>(() => {
-    const total = this.totalBillValue();
-    if (total === null) {
-      return null;
-    }
-
-    const paid = this.paidBillValue() ?? 0;
-    const pendingRaw = this.pendingQrisAmount();
-    const pendingAvailable = pendingRaw !== null;
-    const pending = pendingAvailable
-      ? Math.min(Math.max(pendingRaw, 0), Math.max(total - paid, 0))
-      : 0;
-    const unpaidCount = this.unpaidBills().length;
-    const pendingCount = this.pendingTransactions().length;
-
-    return {
-      total,
-      paid,
-      pending,
-      remaining: Math.max(total - paid - pending, 0),
-      paidCount: this.paidBillCount(),
-      pendingCount,
-      remainingCount: Math.max(unpaidCount - pendingCount, 0),
-      pendingAvailable,
-    };
-  });
-
-  readonly paidShare = computed(() => {
-    const breakdown = this.paymentBreakdown();
-    return breakdown && breakdown.total > 0
-      ? Math.min(100, (breakdown.paid / breakdown.total) * 100)
-      : 0;
-  });
-
-  readonly pendingShare = computed(() => {
-    const breakdown = this.paymentBreakdown();
-    return breakdown && breakdown.total > 0 && breakdown.pendingAvailable
-      ? Math.min(100, (breakdown.pending / breakdown.total) * 100)
-      : 0;
-  });
-
-  readonly paymentBreakdownLabel = computed(() => {
-    const breakdown = this.paymentBreakdown();
-    if (!breakdown) {
-      return 'Rincian tagihan tidak tersedia';
-    }
-    const parts = [`Tagihan lunas ${formatRupiahFrom(breakdown.paid)}`];
-    if (breakdown.pendingAvailable) {
-      parts.push(`Menunggu QRIS ${formatRupiahFrom(breakdown.pending)}`);
-    }
-    parts.push(`Belum dibayar ${formatRupiahFrom(breakdown.remaining)}`);
-    return parts.join(', ');
   });
 
   private readonly studentById = computed(
@@ -365,128 +179,160 @@ export class DashboardPage {
     () => new Map(this.kelasState().map((kelas) => [kelas.id, kelas])),
   );
 
-  /** Rekap seluruh kelas dari siswa dan tagihan yang tersedia. */
-  readonly classRecaps = computed<ClassRecap[]>(() => {
-    if (this.billsUnavailable()) {
-      return [];
-    }
+  /** Baris tagihan yang sudah dilengkapi identitas siswa, periode, dan status keterlambatan. */
+  readonly billRows = computed<BillRow[]>(() =>
+    [...this.tagihanState()]
+      .sort((a, b) => {
+        const aUnpaid = a.status === 'BELUM_LUNAS' ? 0 : 1;
+        const bUnpaid = b.status === 'BELUM_LUNAS' ? 0 : 1;
+        return aUnpaid - bUnpaid || dueTime(a.jatuh_tempo) - dueTime(b.jatuh_tempo) || a.id - b.id;
+      })
+      .map((bill) => {
+        const student = this.studentById().get(bill.siswa_id);
+        return {
+          bill,
+          studentName: bill.nama ?? student?.nama ?? 'Siswa',
+          nisn: bill.nisn ?? student?.nisn ?? '-',
+          classLabel: this.classLabelForBill(bill),
+          period: periodLabel(bill.bulan, bill.tahun),
+          dueDate: formatDate(bill.jatuh_tempo),
+          amount: toNumber(bill.nominal),
+          overdueDays: this.overdueDays(bill),
+        };
+      }),
+  );
 
-    const rows = new Map<string, Omit<ClassRecap, 'percent'>>();
-    const ensure = (label: string): Omit<ClassRecap, 'percent'> => {
-      const existing = rows.get(label);
-      if (existing) {
-        return existing;
+  readonly filteredRows = computed<BillRow[]>(() => {
+    const filter = this.activeFilter();
+    const query = this.searchQuery().trim().toLowerCase();
+
+    return this.billRows().filter((row) => {
+      if (filter === 'terlambat' && row.overdueDays === null) {
+        return false;
       }
-      const created: Omit<ClassRecap, 'percent'> = {
-        label,
-        studentCount: this.studentsFailed() ? null : 0,
-        totalBills: 0,
-        paidBills: 0,
-        unpaidBills: 0,
-        collected: 0,
-        totalValue: 0,
-      };
-      rows.set(label, created);
-      return created;
-    };
-
-    if (!this.studentsFailed()) {
-      for (const student of this.siswaState()) {
-        const row = ensure(this.classLabelForStudent(student));
-        row.studentCount = (row.studentCount ?? 0) + 1;
+      if (filter === 'lunas' && row.bill.status !== 'LUNAS') {
+        return false;
       }
-    }
-
-    for (const bill of this.tagihanState()) {
-      const row = ensure(this.classLabelForBill(bill));
-      const amount = toNumber(bill.nominal);
-      row.totalBills += 1;
-      row.totalValue += amount;
-      if (bill.status === 'LUNAS') {
-        row.paidBills += 1;
-        row.collected += amount;
-      } else {
-        row.unpaidBills += 1;
+      if (!query) {
+        return true;
       }
-    }
-
-    return [...rows.values()]
-      .map((row) => ({
-        ...row,
-        percent: row.totalValue > 0 ? Math.round((row.collected / row.totalValue) * 100) : 0,
-      }))
-      .sort((a, b) => b.unpaidBills - a.unpaidBills || a.label.localeCompare(b.label));
+      const haystack = [
+        row.studentName,
+        row.nisn,
+        row.classLabel,
+        row.period,
+        row.bill.tahun_ajaran ?? '',
+      ]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(query);
+    });
   });
 
-  /** Kelas dengan nominal tunggakan terbesar menjadi prioritas penagihan. */
-  readonly priorityClass = computed<ClassPriority | null>(() => {
-    if (this.billsUnavailable()) {
+  readonly selectedRow = computed<BillRow | null>(() => {
+    const id = this.selectedTagihanId();
+    if (id === null) {
       return null;
     }
-
-    const groups = new Map<string, ClassPriority>();
-    for (const bill of this.unpaidBills()) {
-      const label = this.classLabelForBill(bill);
-      const entry = groups.get(label) ?? { label, unpaidCount: 0, unpaidAmount: 0 };
-      entry.unpaidCount += 1;
-      entry.unpaidAmount += toNumber(bill.nominal);
-      groups.set(label, entry);
-    }
-
-    return (
-      [...groups.values()].sort(
-        (a, b) =>
-          b.unpaidAmount - a.unpaidAmount ||
-          b.unpaidCount - a.unpaidCount ||
-          a.label.localeCompare(b.label),
-      )[0] ?? null
-    );
+    return this.billRows().find((row) => row.bill.id === id) ?? null;
   });
 
-  readonly recentTransactions = computed(() =>
-    [...this.transaksiState()]
+  readonly selectedTransactions = computed<Transaksi[]>(() => {
+    const selected = this.selectedRow();
+    if (!selected) {
+      return [];
+    }
+    return this.transaksiState()
+      .filter((transaction) => transaction.tagihan_id === selected.bill.id)
       .sort(
         (a, b) =>
           this.timeOf(b.transaction_time ?? b.created_at) -
           this.timeOf(a.transaction_time ?? a.created_at),
-      )
-      .slice(0, RECENT_TRANSACTION_LIMIT),
+      );
+  });
+
+  readonly unpaidBills = computed(() =>
+    this.tagihanState().filter((bill) => bill.status === 'BELUM_LUNAS'),
   );
 
+  readonly paidBills = computed(() =>
+    this.tagihanState().filter((bill) => bill.status === 'LUNAS'),
+  );
+
+  readonly overdueCount = computed(
+    () => this.unpaidBills().filter((bill) => this.overdueDays(bill) !== null).length,
+  );
+
+  readonly totalBillCount = computed(() => {
+    if (!this.billsFailed()) {
+      return this.tagihanState().length;
+    }
+    return this.statsState()?.totalTagihan ?? 0;
+  });
+
+  readonly totalBillValue = computed<number | null>(() => {
+    if (this.billsFailed()) {
+      return null;
+    }
+    return this.tagihanState().reduce((total, bill) => total + toNumber(bill.nominal), 0);
+  });
+
+  readonly outstandingAmount = computed<number | null>(() => {
+    if (this.billsFailed()) {
+      return null;
+    }
+    return this.unpaidBills().reduce((total, bill) => total + toNumber(bill.nominal), 0);
+  });
+
+  readonly outstandingCount = computed(() =>
+    this.billsFailed() ? (this.statsState()?.totalBelumLunas ?? 0) : this.unpaidBills().length,
+  );
+
+  readonly paidCount = computed(() =>
+    this.billsFailed() ? (this.statsState()?.totalLunas ?? 0) : this.paidBills().length,
+  );
+
+  readonly settledTransactions = computed(() =>
+    this.transaksiState().filter((transaction) => transaction.transaction_status === 'SETTLEMENT'),
+  );
+
+  readonly settledIncome = computed(() => {
+    if (this.transactionsFailed()) {
+      return this.statsState()?.totalPendapatan ?? 0;
+    }
+    return this.settledTransactions().reduce(
+      (total, transaction) => total + toNumber(transaction.gross_amount),
+      0,
+    );
+  });
+
+  readonly settledCount = computed(() =>
+    this.transactionsFailed()
+      ? (this.statsState()?.totalTransaksi ?? 0)
+      : this.settledTransactions().length,
+  );
+
+  readonly paidPercent = computed(() => {
+    const total = this.totalBillCount();
+    if (total <= 0) {
+      return 0;
+    }
+    return Math.min(100, (this.paidCount() / total) * 100);
+  });
+
+  readonly paidPercentLabel = computed(() => `${percentFormatter.format(this.paidPercent())}%`);
+
+  readonly paidPercentRounded = computed(() => Math.round(this.paidPercent()));
+
   protected readonly formatNumber = formatNumber;
-  protected readonly formatRupiah = formatRupiahFrom;
+  protected readonly formatRupiah = formatRupiah;
+  protected readonly formatRupiahFrom = formatRupiahFrom;
   protected readonly formatDate = formatDate;
   protected readonly formatDateTime = formatDateTime;
   protected readonly periodLabel = periodLabel;
   protected readonly billLabel = billStatusLabel;
   protected readonly billTone = billStatusTone;
   protected readonly transactionTone = transactionStatusTone;
-
-  /** Label kelas dari tagihan, dengan data siswa sebagai cadangan. */
-  protected classLabelForBill(bill: Tagihan): string {
-    const student = this.studentById().get(bill.siswa_id);
-    return this.classLabelFor(
-      bill.kelas_id ?? student?.kelas_id,
-      bill.tingkat ?? student?.tingkat,
-      bill.jurusan ?? student?.jurusan,
-    );
-  }
-
-  /** Compact ledger labels; the transaksi page keeps the full status copy. */
-  protected transactionBadgeLabel(status: TransactionStatus): string {
-    switch (status) {
-      case 'SETTLEMENT':
-        return 'Settlement';
-      case 'PENDING':
-        return 'Menunggu';
-      case 'EXPIRE':
-        return 'Kedaluwarsa';
-      case 'CANCEL':
-        return 'Dibatalkan';
-      case 'DENY':
-        return 'Ditolak';
-    }
-  }
 
   constructor() {
     this.load();
@@ -495,6 +341,7 @@ export class DashboardPage {
   load(): void {
     this.loadingState.set(true);
     this.errorState.set(null);
+    this.noticeState.set(null);
 
     forkJoin({
       stats: this.dashboardService.getStats(),
@@ -532,6 +379,7 @@ export class DashboardPage {
           this.kelasState.set(result.kelas.data);
           this.failuresState.set(failures);
           this.loadingState.set(false);
+          this.selectDefaultBill(result.tagihan.data);
         },
         error: (error: unknown) => {
           this.statsState.set(null);
@@ -547,73 +395,129 @@ export class DashboardPage {
       });
   }
 
-  setWorkspaceTab(tab: WorkspaceTab): void {
-    this.workspaceTabState.set(tab);
+  setFilter(filter: BillFilter): void {
+    this.activeFilter.set(filter);
+  }
+
+  onSearchInput(event: Event): void {
+    const value = (event.target as HTMLInputElement | null)?.value ?? '';
+    this.searchQuery.set(value);
+  }
+
+  selectBill(id: number): void {
+    this.selectedTagihanId.set(id);
   }
 
   isOverdue(item: Tagihan): boolean {
-    if (item.status !== 'BELUM_LUNAS' || !item.jatuh_tempo) {
-      return false;
+    return this.overdueDays(item) !== null;
+  }
+
+  academicMeta(item: Tagihan): string {
+    const year = item.tahun_ajaran ? `TA ${item.tahun_ajaran}` : 'Tahun ajaran belum diatur';
+    const semester = semesterLabel(item.semester);
+    return semester ? `${year} · ${semester}` : year;
+  }
+
+  /** Label status transaksi versi ringkas untuk inspector dashboard. */
+  transactionBadgeLabel(status: TransactionStatus): string {
+    switch (status) {
+      case 'SETTLEMENT':
+        return 'Settlement';
+      case 'PENDING':
+        return 'Menunggu';
+      case 'EXPIRE':
+        return 'Kedaluwarsa';
+      case 'CANCEL':
+        return 'Dibatalkan';
+      case 'DENY':
+        return 'Ditolak';
     }
-    const due = new Date(item.jatuh_tempo).getTime();
-    return Number.isFinite(due) && due < startOfToday();
   }
 
   downloadInvoice(item: Tagihan): void {
-    if (this.invoiceDownloadState() !== null) {
+    if (this.invoiceBusyState() !== null) {
       return;
     }
 
-    this.invoiceNoticeState.set(null);
-    this.invoiceDownloadState.set(item.id);
+    this.noticeState.set(null);
+    this.invoiceBusyState.set(item.id);
 
-    this.invoiceService
-      .generate(item.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((outcome) => {
-        this.invoiceDownloadState.set(null);
-
-        if (outcome.status === 'ok') {
-          this.invoiceService.download({
-            blob: outcome.blob,
-            fileName: outcome.fileName,
-          });
-          this.invoiceNoticeState.set({
-            tone: 'success',
-            message: 'Invoice PDF berhasil dibuat dan diunduh.',
-          });
-        } else {
-          this.invoiceNoticeState.set({
-            tone: 'error',
-            message: outcome.message,
-          });
-        }
+    this.invoicePdfService
+      .buildPdf(buildInvoiceData(item))
+      .then((file) => {
+        this.invoiceBusyState.set(null);
+        this.downloadFile(file);
+        this.noticeState.set({
+          tone: 'success',
+          message: 'Invoice PDF berhasil dibuat dan diunduh.',
+        });
+      })
+      .catch(() => {
+        this.invoiceBusyState.set(null);
+        this.noticeState.set({
+          tone: 'error',
+          message: 'Invoice PDF tidak dapat dibuat. Silakan coba lagi.',
+        });
       });
   }
 
-  dismissInvoiceNotice(): void {
-    this.invoiceNoticeState.set(null);
+  dismissNotice(): void {
+    this.noticeState.set(null);
   }
 
-  private classLabelForStudent(student: SiswaListItem): string {
-    return this.classLabelFor(student.kelas_id, student.tingkat, student.jurusan);
+  private selectDefaultBill(bills: Tagihan[]): void {
+    const current = this.selectedTagihanId();
+    if (current !== null && bills.some((bill) => bill.id === current)) {
+      return;
+    }
+
+    const overdue = bills.find(
+      (bill) => bill.status === 'BELUM_LUNAS' && this.overdueDays(bill) !== null,
+    );
+    const unpaid = bills.find((bill) => bill.status === 'BELUM_LUNAS');
+    this.selectedTagihanId.set((overdue ?? unpaid ?? bills[0])?.id ?? null);
   }
 
-  private classLabelFor(
-    kelasId: number | null | undefined,
-    tingkat: string | null | undefined,
-    jurusan: string | null | undefined,
-  ): string {
+  private overdueDays(item: Tagihan): number | null {
+    if (item.status !== 'BELUM_LUNAS' || !item.jatuh_tempo) {
+      return null;
+    }
+    const dueStart = new Date(item.jatuh_tempo);
+    if (Number.isNaN(dueStart.getTime())) {
+      return null;
+    }
+    dueStart.setHours(0, 0, 0, 0);
+    const days = Math.floor((startOfToday() - dueStart.getTime()) / DAY_MS);
+    return days > 0 ? days : null;
+  }
+
+  private classLabelForBill(bill: Tagihan): string {
+    const student = this.studentById().get(bill.siswa_id);
+    const kelasId = bill.kelas_id ?? student?.kelas_id;
     if (kelasId != null) {
       const kelas = this.kelasById().get(kelasId);
       if (kelas) {
         return `${kelas.tingkat} ${kelas.jurusan}`;
       }
     }
+    const tingkat = bill.tingkat ?? student?.tingkat;
+    const jurusan = bill.jurusan ?? student?.jurusan;
     if (tingkat && jurusan) {
       return `${tingkat} ${jurusan}`;
     }
     return 'Kelas belum diatur';
+  }
+
+  private downloadFile(file: InvoiceFile): void {
+    const url = URL.createObjectURL(file.blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = file.fileName;
+    anchor.rel = 'noopener';
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
   }
 
   private loadList<T>(source: Observable<T[]>): Observable<LoadedList<T>> {

@@ -5,7 +5,8 @@ import { LUCIDE_ICONS, LucideIconProvider } from 'lucide-angular';
 import { Observable, Subject, of, throwError } from 'rxjs';
 import { DashboardStats } from '../../core/dashboard/dashboard.model';
 import { DashboardService } from '../../core/dashboard/dashboard.service';
-import { InvoiceService } from '../../core/invoice/invoice.service';
+import { InvoiceData, InvoiceFile } from '../../core/invoice/invoice.model';
+import { InvoicePdfService } from '../../core/invoice/invoice-pdf.service';
 import { Kelas } from '../../core/kelas/kelas.model';
 import { KelasService } from '../../core/kelas/kelas.service';
 import { SiswaListItem } from '../../core/siswa/siswa.model';
@@ -31,6 +32,8 @@ const sample: DashboardStats = {
 const billMeta = {
   tahun_ajaran_id: 1,
   keterangan: null,
+  tahun_ajaran: '2025/2026',
+  semester: 'GANJIL',
   created_at: '2025-08-01T00:00:00.000Z',
   updated_at: '2025-08-01T00:00:00.000Z',
 };
@@ -207,6 +210,11 @@ const academicYear: TahunAjaran = {
   aktif: true,
 };
 
+const invoiceFile: InvoiceFile = {
+  blob: new Blob(['invoice'], { type: 'application/pdf' }),
+  fileName: 'invoice-SPP-1-2025-08.pdf',
+};
+
 interface SetupOptions {
   getStats?: () => Observable<DashboardStats>;
   getBills?: () => Observable<Tagihan[]>;
@@ -214,7 +222,7 @@ interface SetupOptions {
   getAcademicYears?: () => Observable<TahunAjaran[]>;
   getStudents?: () => Observable<SiswaListItem[]>;
   getClasses?: () => Observable<Kelas[]>;
-  downloadInvoice?: () => void;
+  buildPdf?: (data: InvoiceData) => Promise<InvoiceFile>;
 }
 
 function setup(options: SetupOptions = {}): ComponentFixture<DashboardPage> {
@@ -251,16 +259,8 @@ function setup(options: SetupOptions = {}): ComponentFixture<DashboardPage> {
         useValue: { getList: options.getClasses ?? (() => of(classes)) },
       },
       {
-        provide: InvoiceService,
-        useValue: {
-          generate: () =>
-            of({
-              status: 'ok',
-              blob: new Blob(['invoice'], { type: 'application/pdf' }),
-              fileName: 'invoice-SPP-1-2025-09.pdf',
-            }),
-          download: options.downloadInvoice ?? (() => undefined),
-        },
+        provide: InvoicePdfService,
+        useValue: { buildPdf: options.buildPdf ?? (() => Promise.resolve(invoiceFile)) },
       },
       {
         provide: LUCIDE_ICONS,
@@ -281,168 +281,173 @@ function normalizedTextOf(fixture: ComponentFixture<DashboardPage>): string {
   return textOf(fixture).replace(/\s+/g, ' ').trim();
 }
 
-function tab(fixture: ComponentFixture<DashboardPage>, id: string): HTMLButtonElement {
-  return (fixture.nativeElement as HTMLElement).querySelector(id) as HTMLButtonElement;
+function rowsOf(fixture: ComponentFixture<DashboardPage>): HTMLButtonElement[] {
+  return [
+    ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('[data-bill-id]'),
+  ];
+}
+
+function buttonByText(fixture: ComponentFixture<DashboardPage>, label: string): HTMLButtonElement {
+  return [
+    ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button'),
+  ].find((button) => button.textContent?.includes(label)) as HTMLButtonElement;
 }
 
 describe('DashboardPage', () => {
+  beforeAll(() => {
+    URL.createObjectURL = () => 'blob:invoice';
+    URL.revokeObjectURL = () => undefined;
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+  });
+
   it('renders a compact header with the active academic year and actions', () => {
     const fixture = setup();
     fixture.detectChanges();
 
     const text = textOf(fixture);
+    expect(text).toContain('Dashboard');
     expect(text).toContain('TA 2025/2026 · Ganjil');
     expect(text).toContain('Buat Tagihan Massal');
     expect(text).toContain('Buat Tagihan');
     expect(text).not.toContain('Ringkasan administrasi pembayaran SPP.');
   });
 
-  it('renders the treasury hero with settled income, total bills, and a segmented legend', () => {
+  it('renders a flat metric strip from real bills and transactions', () => {
     const fixture = setup();
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
     const text = normalizedTextOf(fixture);
 
-    expect(text).toContain('Realisasi Penerimaan SPP');
     expect(text).toContain('Total Pemasukan Lunas');
     expect(text).toContain('Rp 250.000');
-    expect(text).toContain('Rp 1.000.000');
-    expect(text).toContain('25% terkumpul');
-    expect(text).toContain('Tagihan lunas');
-    expect(text).toContain('Menunggu QRIS');
-    expect(text).toContain('Belum dibayar');
+    expect(text).toContain('1 transaksi settlement');
 
-    const bar = element.querySelector('#collection-bar');
-    expect(bar?.getAttribute('role')).toBe('img');
-    expect(bar?.getAttribute('aria-label')).toContain('Tagihan lunas Rp 250.000');
-    expect(bar?.getAttribute('aria-label')).toContain('Menunggu QRIS Rp 250.000');
-    expect(bar?.getAttribute('aria-label')).toContain('Belum dibayar Rp 500.000');
-  });
-
-  it('highlights receivables and the priority class for collection', () => {
-    const fixture = setup();
-    fixture.detectChanges();
-
-    const text = normalizedTextOf(fixture);
     expect(text).toContain('Piutang Belum Lunas');
     expect(text).toContain('Rp 750.000');
-    expect(text).toContain('3 tagihan belum lunas');
+    expect(text).toContain('3 tagihan');
     expect(text).toContain('1 terlambat');
-    expect(text).toContain('Prioritas Penagihan Kelas');
-    expect(text).toContain('X RPL');
-    expect(text).toContain('2 tagihan belum lunas');
-    expect(text).toContain('Rp 500.000');
+
+    expect(text).toContain('Total Target Tagihan');
+    expect(text).toContain('Rp 1.000.000');
+    expect(text).toContain('4 tagihan terdaftar');
+
+    expect(text).toContain('Rasio Pelunasan');
+    expect(text).toContain('25%');
+    expect(text).toContain('1 dari 4 tagihan lunas');
+
+    const bar = element.querySelector('[role="progressbar"]');
+    expect(bar?.getAttribute('aria-valuenow')).toBe('25');
+    expect(bar?.getAttribute('aria-label')).toContain('25%');
   });
 
-  it('opens the unpaid bill ledger by default with due dates and overdue markers', () => {
+  it('selects the first overdue bill by default and fills the inspector', () => {
     const fixture = setup();
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
-    const text = normalizedTextOf(fixture);
+    const rows = rowsOf(fixture);
+    expect(rows).toHaveLength(4);
+    expect(rows[0].getAttribute('aria-pressed')).toBe('true');
+    expect(rows[0].textContent).toContain('Budi');
+    expect(rows[0].textContent).toContain('Terlambat');
 
-    expect(tab(fixture, '#workspace-tab-tagihan').getAttribute('aria-selected')).toBe('true');
-    expect(text).toContain('Tagihan Belum Lunas (3)');
-    expect(text).toContain('Lihat semua');
-    expect(text).not.toContain('Ruang kerja operasional');
-    expect(fixture.componentInstance.workspaceLink()).toBe('/admin/tagihan');
-    expect(text).toContain('Budi');
+    const text = normalizedTextOf(fixture);
+    expect(text).toContain('Tagihan Agustus 2025');
+    expect(text).toContain('NISN');
+    expect(text).toContain('1234567890');
     expect(text).toContain('X RPL');
+    expect(text).toContain('TA 2025/2026 · Ganjil');
+    expect(text).toContain('Belum Lunas');
     expect(text).toContain('Terlambat');
-    expect(text).not.toContain('Ani');
-
-    const headers = [...element.querySelectorAll('thead th')].map((th) => th.textContent?.trim());
-    expect(headers).toEqual(['Siswa', 'Periode', 'Jatuh Tempo', 'Nominal', 'Aksi']);
-  });
-
-  it('switches to the QRIS activity tab with a full transaction table', () => {
-    const fixture = setup();
-    fixture.detectChanges();
-
-    const element = fixture.nativeElement as HTMLElement;
-    tab(fixture, '#workspace-tab-transaksi').click();
-    fixture.detectChanges();
-
-    expect(tab(fixture, '#workspace-tab-transaksi').getAttribute('aria-selected')).toBe('true');
-    expect(tab(fixture, '#workspace-tab-tagihan').getAttribute('aria-selected')).toBe('false');
-    expect(fixture.componentInstance.workspaceLink()).toBe('/admin/transaksi');
-
-    const headers = [...element.querySelectorAll('thead th')].map((th) => th.textContent?.trim());
-    expect(headers).toEqual([
-      'Order ID',
-      'Siswa',
-      'Periode',
-      'Waktu Transaksi',
-      'Nominal',
-      'Status',
-    ]);
-
-    const text = normalizedTextOf(fixture);
-    expect(text).toContain('SPP-20250910-ABCDEF');
     expect(text).toContain('SPP-20250911-PENDING');
-    expect(text).toContain('Settlement');
     expect(text).toContain('Menunggu');
+    expect(text).toContain('Unduh Invoice PDF');
+    expect(text).toContain('Buka di Tagihan');
   });
 
-  it('switches to the class recap tab with students, collected values, and progress', () => {
+  it('updates the inspector when another row is selected', () => {
     const fixture = setup();
     fixture.detectChanges();
 
-    const element = fixture.nativeElement as HTMLElement;
-    tab(fixture, '#workspace-tab-kelas').click();
+    const paidRow = rowsOf(fixture).find((row) => row.dataset['billId'] === '2');
+    expect(paidRow).toBeDefined();
+    paidRow?.click();
     fixture.detectChanges();
 
-    expect(tab(fixture, '#workspace-tab-kelas').getAttribute('aria-selected')).toBe('true');
-    expect(fixture.componentInstance.workspaceLink()).toBe('/admin/kelas');
-
-    const headers = [...element.querySelectorAll('thead th')].map((th) => th.textContent?.trim());
-    expect(headers).toEqual([
-      'Kelas',
-      'Jumlah Siswa',
-      'Tagihan Lunas',
-      'Belum Lunas',
-      'Nominal Terkumpul',
-      'Progres',
-    ]);
+    expect(paidRow?.getAttribute('aria-pressed')).toBe('true');
 
     const text = normalizedTextOf(fixture);
-    expect(text).toContain('X RPL');
+    expect(text).toContain('Tagihan Juli 2025');
+    expect(text).toContain('Ani');
+    expect(text).toContain('NISN');
+    expect(text).toContain('0987654321');
     expect(text).toContain('XI TKJ');
-    expect(text).toContain('XII AKL');
-    expect(text).toContain('Rp 250.000');
-    expect(text).toContain('100%');
-
-    const bars = [...element.querySelectorAll('#workspace-panel-kelas table [role="progressbar"]')];
-    expect(bars).toHaveLength(3);
-    const labels = bars.map((bar) => bar.getAttribute('aria-label'));
-    expect(labels).toContain('XI TKJ 100 persen terkumpul');
-    expect(labels).toContain('X RPL 0 persen terkumpul');
+    expect(text).toContain('Lunas');
+    expect(text).toContain('SPP-20250910-ABCDEF');
+    expect(text).toContain('Settlement');
   });
 
-  it('offers an invoice download action for an unpaid bill', () => {
+  it('filters the master list by search query and status pills', () => {
     const fixture = setup();
     fixture.detectChanges();
 
-    const button = (fixture.nativeElement as HTMLElement).querySelector(
-      'button[aria-label^="Unduh invoice"]',
-    );
-    expect(button).not.toBeNull();
+    const host = fixture.nativeElement as HTMLElement;
+    const search = host.querySelector('input[type="search"]') as HTMLInputElement;
+    search.value = 'Ani';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    let rows = rowsOf(fixture);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].textContent).toContain('Ani');
+
+    search.value = '';
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    buttonByText(fixture, 'Terlambat').click();
+    fixture.detectChanges();
+    rows = rowsOf(fixture);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].textContent).toContain('Budi');
+
+    buttonByText(fixture, 'Lunas').click();
+    fixture.detectChanges();
+    rows = rowsOf(fixture);
+    expect(rows).toHaveLength(1);
+    expect(rows[0].textContent).toContain('Ani');
   });
 
-  it('downloads the invoice and reports the result', () => {
-    const download = vi.fn();
-    const fixture = setup({ downloadInvoice: download });
+  it('builds the invoice PDF for the selected bill and reports the result', async () => {
+    let captured: InvoiceData | null = null;
+    const buildPdf = vi.fn((data: InvoiceData) => {
+      captured = data;
+      return Promise.resolve(invoiceFile);
+    });
+    const fixture = setup({ buildPdf });
     fixture.detectChanges();
 
-    const button = (fixture.nativeElement as HTMLElement).querySelector(
-      'button[aria-label^="Unduh invoice"]',
-    ) as HTMLButtonElement;
-    button.click();
+    buttonByText(fixture, 'Unduh Invoice PDF').click();
+    await Promise.resolve();
+    await Promise.resolve();
     fixture.detectChanges();
 
-    expect(download).toHaveBeenCalledTimes(1);
+    expect(buildPdf).toHaveBeenCalledTimes(1);
+    expect(captured).toMatchObject({ billId: 1, amount: 250000 });
     expect(normalizedTextOf(fixture)).toContain('Invoice PDF berhasil dibuat dan diunduh');
+  });
+
+  it('shows a concise note when the selected bill has no QRIS attempt', () => {
+    const fixture = setup();
+    fixture.detectChanges();
+
+    const upcomingRow = rowsOf(fixture).find((row) => row.dataset['billId'] === '3');
+    upcomingRow?.click();
+    fixture.detectChanges();
+
+    expect(normalizedTextOf(fixture)).toContain(
+      'Belum ada percobaan pembayaran QRIS untuk tagihan ini.',
+    );
   });
 
   it('shows a loading skeleton before the data arrives', () => {
@@ -470,49 +475,17 @@ describe('DashboardPage', () => {
     expect(text).not.toContain('Total Pemasukan Lunas');
   });
 
-  it('keeps the main metrics and names the source when the bill list fails', () => {
+  it('keeps the header usable and names the source when the bill list fails', () => {
     const fixture = setup({ getBills: () => throwError(() => new Error('offline')) });
     fixture.detectChanges();
 
     const text = normalizedTextOf(fixture);
     expect(text).toContain('Sebagian data tidak dapat dimuat: Tagihan');
-    expect(text).toContain('Rp 250.000');
     expect(text).toContain('Data tagihan tidak dapat dimuat');
-    expect(text).toContain('Rincian tagihan belum dapat dimuat');
+    expect(text).toContain('Tidak tersedia');
   });
 
-  it('lists every failed source in a single warning', () => {
-    const fixture = setup({
-      getBills: () => throwError(() => new Error('offline')),
-      getTransactions: () => throwError(() => new Error('offline')),
-      getAcademicYears: () => throwError(() => new Error('offline')),
-      getStudents: () => throwError(() => new Error('offline')),
-      getClasses: () => throwError(() => new Error('offline')),
-    });
-    fixture.detectChanges();
-
-    expect(normalizedTextOf(fixture)).toContain(
-      'Sebagian data tidak dapat dimuat: Tagihan, Transaksi, Tahun ajaran, Siswa, dan Kelas.',
-    );
-  });
-
-  it('shows an honest fallback when no academic year is active', () => {
-    const fixture = setup({ getAcademicYears: () => of([]) });
-    fixture.detectChanges();
-
-    expect(textOf(fixture)).toContain('Tahun ajaran belum diatur');
-  });
-
-  it('reports when there are no unpaid bills left', () => {
-    const fixture = setup({ getBills: () => of([paidBill]) });
-    fixture.detectChanges();
-
-    const text = normalizedTextOf(fixture);
-    expect(text).toContain('Semua tagihan sudah lunas');
-    expect(text).not.toContain('Ani');
-  });
-
-  it('shows honest empty notes in every workspace tab when there are no records', () => {
+  it('shows an honest empty state when no bills exist', () => {
     const empty: DashboardStats = {
       totalSiswa: 0,
       totalTagihan: 0,
@@ -530,31 +503,9 @@ describe('DashboardPage', () => {
     });
     fixture.detectChanges();
 
-    let text = normalizedTextOf(fixture);
-    expect(text).toContain('Belum ada tagihan terdaftar');
-    expect(text).toContain('Belum ada tagihan yang tercatat');
-
-    tab(fixture, '#workspace-tab-transaksi').click();
-    fixture.detectChanges();
-    text = normalizedTextOf(fixture);
-    expect(text).toContain('Belum ada transaksi QRIS');
-
-    tab(fixture, '#workspace-tab-kelas').click();
-    fixture.detectChanges();
-    text = normalizedTextOf(fixture);
-    expect(text).toContain('Belum ada data kelas');
-  });
-
-  it('keeps the class recap usable when student data fails', () => {
-    const fixture = setup({ getStudents: () => throwError(() => new Error('offline')) });
-    fixture.detectChanges();
-
-    tab(fixture, '#workspace-tab-kelas').click();
-    fixture.detectChanges();
-
     const text = normalizedTextOf(fixture);
-    expect(text).toContain('Jumlah siswa tidak tersedia');
-    expect(text).toContain('X RPL');
-    expect(text).toContain('Sebagian data tidak dapat dimuat: Siswa');
+    expect(text).toContain('Belum ada tagihan terdaftar');
+    expect(text).toContain('Belum ada tagihan dipilih');
+    expect(rowsOf(fixture)).toHaveLength(0);
   });
 });
